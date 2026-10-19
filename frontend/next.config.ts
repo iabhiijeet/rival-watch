@@ -1,11 +1,13 @@
 import './src/lib/env.ts';
 
+import { fileURLToPath } from 'node:url';
+
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
-  transpilePackages: ['@rivalwatch/shared'],
+  turbopack: { root: fileURLToPath(new URL('.', import.meta.url)) },
 };
 
 export default nextConfig;

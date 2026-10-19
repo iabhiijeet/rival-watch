@@ -29,13 +29,7 @@ function start(args: string[]) {
   child.once('exit', (code) => stop(code ?? 1));
 }
 if (profileAvailable) {
-  start([
-    require.resolve('tsx/cli'),
-    'watch',
-    '--include',
-    '../../packages/shared/dist',
-    'src/server.ts',
-  ]);
+  start([require.resolve('tsx/cli'), 'watch', '--include', 'src/shared', 'src/server.ts']);
 } else {
   console.info(
     'Windows user profile is unavailable to tsx. Using tsc + Node watch for this session.',

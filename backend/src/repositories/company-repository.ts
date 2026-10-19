@@ -1,6 +1,5 @@
-import { companySchema, type JsonValue } from '@rivalwatch/shared';
-
 import type { PrismaClient } from '../generated/prisma/client.js';
+import { companySchema, type JsonValue } from '../shared/index.js';
 import { databaseJson, toDto } from './serialize.js';
 
 export class CompanyRepository {

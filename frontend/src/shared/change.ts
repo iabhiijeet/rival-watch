@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { classificationSchema } from './common.js';
+import { classificationSchema } from './common';
 
 export const changeSchema = z.object({
   id: z.uuid(),

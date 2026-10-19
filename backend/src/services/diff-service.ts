@@ -1,5 +1,6 @@
-import type { DiffResult } from '@rivalwatch/shared';
 import { createTwoFilesPatch, diffLines } from 'diff';
+
+import type { DiffResult } from '../shared/index.js';
 
 export function normalizeContent(content: string): string {
   return content

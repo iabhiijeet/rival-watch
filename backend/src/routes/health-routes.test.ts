@@ -1,10 +1,10 @@
-import { healthResponseSchema } from '@rivalwatch/shared';
 import request from 'supertest';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { createApp } from '../app.js';
 import { parseEnv } from '../config/env.js';
 import { createRuntime } from '../config/runtime.js';
+import { healthResponseSchema } from '../shared/index.js';
 
 const config = parseEnv({
   NODE_ENV: 'test',

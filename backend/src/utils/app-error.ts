@@ -1,4 +1,4 @@
-import type { ValidationIssue } from '@rivalwatch/shared';
+import type { ValidationIssue } from '../shared/index.js';
 
 export class AppError extends Error {
   constructor(

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { httpUrlSchema, pageKindSchema } from './common.js';
+import { httpUrlSchema, pageKindSchema } from './common';
 
 export const trackedPageSchema = z.object({
   id: z.uuid(),

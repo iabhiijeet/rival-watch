@@ -1,6 +1,5 @@
-import { agentRunSchema, type JsonValue } from '@rivalwatch/shared';
-
 import { Prisma, type PrismaClient } from '../generated/prisma/client.js';
+import { agentRunSchema, type JsonValue } from '../shared/index.js';
 import { databaseJson, toDto } from './serialize.js';
 
 export class AgentRunRepository {

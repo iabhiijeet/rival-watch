@@ -1,6 +1,5 @@
-import { type AgentEvent, agentEventSchema } from '@rivalwatch/shared';
-
 import type { PrismaClient } from '../generated/prisma/client.js';
+import { type AgentEvent, agentEventSchema } from '../shared/index.js';
 import { databaseJson, toJson } from './serialize.js';
 
 export type PublishedEvent = { sequence: number; event: AgentEvent };

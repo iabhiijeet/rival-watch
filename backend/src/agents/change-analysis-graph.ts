@@ -1,13 +1,4 @@
 import { Annotation, END, START, StateGraph } from '@langchain/langgraph';
-import {
-  type Change,
-  type ClassifierResult,
-  type DiffResult,
-  type Snapshot,
-  type StrategistResult,
-  strategistResultSchema,
-  type TrackedPage,
-} from '@rivalwatch/shared';
 
 import { logger } from '../config/logger.js';
 import type { ContextService } from '../integrations/context-dev/context-service.js';
@@ -19,6 +10,15 @@ import { toJson } from '../repositories/serialize.js';
 import type { ClassificationService } from '../services/classification-service.js';
 import { diffContent } from '../services/diff-service.js';
 import { type AgentEventBus, traceNode } from '../services/event-bus.js';
+import {
+  type Change,
+  type ClassifierResult,
+  type DiffResult,
+  type Snapshot,
+  type StrategistResult,
+  strategistResultSchema,
+  type TrackedPage,
+} from '../shared/index.js';
 import { AppError } from '../utils/app-error.js';
 
 const ChangeState = Annotation.Root({

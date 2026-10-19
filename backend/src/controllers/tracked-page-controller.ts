@@ -1,13 +1,13 @@
+import { z } from 'zod';
+
+import type { IntelligenceService } from '../services/intelligence-service.js';
 import {
   idParamsSchema,
   paginationSchema,
   trackedPageCreateSchema,
   trackedPageQuerySchema,
   trackedPageUpdateSchema,
-} from '@rivalwatch/shared';
-import { z } from 'zod';
-
-import type { IntelligenceService } from '../services/intelligence-service.js';
+} from '../shared/index.js';
 import { validatedController } from './validated-controller.js';
 
 export function createTrackedPageController(service: IntelligenceService) {

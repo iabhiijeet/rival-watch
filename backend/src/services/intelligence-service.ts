@@ -1,15 +1,14 @@
+import type { ChatAgent } from '../agents/chat-agent.js';
+import type { Repositories } from '../repositories/index.js';
+import { toJson } from '../repositories/serialize.js';
 import type {
   ChatRequest,
   ChatStreamEvent,
   CompetitorCreate,
   CompetitorUpdate,
   TrackedPageCreate,
-} from '@rivalwatch/shared';
-import { onboardingResultSchema } from '@rivalwatch/shared';
-
-import type { ChatAgent } from '../agents/chat-agent.js';
-import type { Repositories } from '../repositories/index.js';
-import { toJson } from '../repositories/serialize.js';
+} from '../shared/index.js';
+import { onboardingResultSchema } from '../shared/index.js';
 import { AppError } from '../utils/app-error.js';
 import type { AgentEventBus } from './event-bus.js';
 import type { JobService } from './job-service.js';

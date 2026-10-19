@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
-import { discoveredCompetitorsSchema } from './analysis.js';
-import { classificationSchema, httpUrlSchema, pageKindSchema } from './common.js';
+import { discoveredCompetitorsSchema } from './analysis';
+import { classificationSchema, httpUrlSchema, pageKindSchema } from './common';
 
 export const idParamsSchema = z.object({ id: z.uuid() });
 export const paginationSchema = z.object({

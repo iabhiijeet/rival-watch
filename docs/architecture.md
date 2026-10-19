@@ -125,9 +125,9 @@ strings are excluded from DTOs and routine request logs.
 Vitest covers diff bounds/normalization, structured classification parsing, bounded LLM failover,
 raw-body signatures and webhook handling, cache/usage behavior, event ordering, and optional
 PostgreSQL workflow integration. Testing Library covers event validation/deduplication/reconnect/cleanup and change-card
-diff/strategy rendering. `npm run smoke:api` tests a running mock API plus an actual SSE reader.
-`npm run smoke:web` exercises the browser workflow and checks for browser errors and mobile overflow.
-The npm lockfile fixes dependency resolution for local runs and CI.
+diff/strategy rendering. `npm --prefix backend run smoke` tests a running mock API plus an actual SSE
+reader. `npm --prefix frontend run smoke` exercises the browser workflow and checks for browser errors
+and mobile overflow. Each project's npm lockfile fixes dependency resolution for local runs and CI.
 
 ## Frontend
 
@@ -151,7 +151,8 @@ Pages/components render view state; API calls and stream parsing stay in hooks/s
 `POST /chat` streams LangGraph message chunks in live LLM mode and a single deterministic answer
 frame in mock mode. Provider retries reset partial output; the final envelope contains the saved answer.
 
-Context.dev keys remain API-only. `npm run verify:context` is a live worker capture against Linear's
+Context.dev keys remain API-only. `npm --prefix backend run verify:context` is a live worker capture
+against Linear's
 pricing page in a separate database. Transport-denied environments cannot verify credentials, so mock
 acceptance and live-provider verification are reported separately.
 

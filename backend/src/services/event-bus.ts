@@ -1,8 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
-import { type AgentEvent, agentEventSchema } from '@rivalwatch/shared';
-
 import type { EventRepository, PublishedEvent } from '../repositories/event-repository.js';
+import { type AgentEvent, agentEventSchema } from '../shared/index.js';
 
 export type TraceContext = { runId: string; node: string; competitorId?: string };
 

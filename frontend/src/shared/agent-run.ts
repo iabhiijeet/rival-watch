@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { jsonValueSchema, runKindSchema, runStatusSchema } from './common.js';
+import { jsonValueSchema, runKindSchema, runStatusSchema } from './common';
 
 export const agentRunSchema = z.object({
   id: z.uuid(),

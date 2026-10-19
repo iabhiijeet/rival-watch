@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { jsonValueSchema } from './common.js';
+import { jsonValueSchema } from './common';
 
 export const battlecardSchema = z.object({
   id: z.uuid(),

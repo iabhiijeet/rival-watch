@@ -1,8 +1,7 @@
-import type { TrackedPage } from '@rivalwatch/shared';
-
 import type { ApiConfig } from '../config/env.js';
 import type { ContextService } from '../integrations/context-dev/context-service.js';
 import type { Repositories } from '../repositories/index.js';
+import type { TrackedPage } from '../shared/index.js';
 import { AppError } from '../utils/app-error.js';
 import type { TraceContext } from './event-bus.js';
 

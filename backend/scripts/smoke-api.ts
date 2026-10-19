@@ -8,7 +8,7 @@ import {
   chatResponseSchema,
   healthResponseSchema,
   usageResponseSchema,
-} from '@rivalwatch/shared';
+} from '../src/shared/index.js';
 
 const base = (process.env.API_PUBLIC_URL ?? 'http://localhost:4000').replace(/\/$/, '');
 async function json(path: string, body?: unknown) {

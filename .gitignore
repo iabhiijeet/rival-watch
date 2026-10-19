@@ -15,8 +15,8 @@ coverage/
 *.db-*
 *.sqlite
 *.sqlite-*
-apps/api/src/generated/
-apps/api/storage/
+backend/src/generated/
+backend/storage/
 .DS_Store
 Thumbs.db
 .idea/

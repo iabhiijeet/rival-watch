@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { competitorSchema } from './competitor.js';
+import { competitorSchema } from './competitor';
 
 export const healthResponseSchema = z.object({
   status: z.literal('ok'),
@@ -19,13 +19,13 @@ export const apiErrorResponseSchema = z.object({
   }),
 });
 
-export { competitorCreateSchema as createCompetitorRequestSchema } from './requests.js';
+export { competitorCreateSchema as createCompetitorRequestSchema } from './requests';
 export const competitorResponseSchema = z.object({ data: competitorSchema });
 export const listCompetitorsResponseSchema = z.object({ data: z.array(competitorSchema) });
 
 export type HealthResponse = z.infer<typeof healthResponseSchema>;
 export type ValidationIssue = z.infer<typeof validationIssueSchema>;
 export type ApiErrorResponse = z.infer<typeof apiErrorResponseSchema>;
-export type { CompetitorCreate as CreateCompetitorRequest } from './requests.js';
+export type { CompetitorCreate as CreateCompetitorRequest } from './requests';
 export type CompetitorResponse = z.infer<typeof competitorResponseSchema>;
 export type ListCompetitorsResponse = z.infer<typeof listCompetitorsResponseSchema>;

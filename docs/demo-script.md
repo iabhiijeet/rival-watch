@@ -1,7 +1,8 @@
 # Three-minute RivalWatch demo
 
-Before presenting: run `npm install`, copy the app environment examples if needed, and keep
-`MOCK_CONTEXT=true`, `MOCK_LLM=true`, `DEMO_MODE=true`. Run `npm run dev`; open
+Before presenting: run `npm --prefix backend install` and `npm --prefix frontend install`; copy the
+project environment examples if needed, and keep `MOCK_CONTEXT=true`, `MOCK_LLM=true`,
+`DEMO_MODE=true`. Run `npm --prefix backend run dev` and `npm --prefix frontend run dev`; open
 <http://localhost:3000>. Provider keys are unnecessary for this demo.
 
 ## 0:00–0:45 — Set the watchlist
@@ -42,5 +43,5 @@ data, and select **RivalWatch Demo** to inspect four days of history. Recap: dis
 explain, respond. Every step leaves a persisted trace.
 
 If a check fails, read its error state or retry rather than narrating a successful result. Mock runs
-finish quickly; their full traces remain visible in the feed. `npm run smoke:api` and
-`npm run smoke:web` repeat the workflow as automated checks.
+finish quickly; their full traces remain visible in the feed. `npm --prefix backend run smoke` and
+`npm --prefix frontend run smoke` repeat the workflow as automated checks.

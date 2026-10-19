@@ -1,11 +1,10 @@
+import type { LlmService } from '../llm/llm-service.js';
 import {
   type ClassifierResult,
   classifierResultSchema,
   type DiffResult,
   type PageKind,
-} from '@rivalwatch/shared';
-
-import type { LlmService } from '../llm/llm-service.js';
+} from '../shared/index.js';
 import type { TraceContext } from './event-bus.js';
 
 export function parseClassification(value: unknown): ClassifierResult {

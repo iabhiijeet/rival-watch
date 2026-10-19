@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { classificationSchema, httpUrlSchema } from './common.js';
+import { classificationSchema, httpUrlSchema } from './common';
 
 export const classifierResultSchema = z.strictObject({
   classification: classificationSchema,

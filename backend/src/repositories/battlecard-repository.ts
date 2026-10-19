@@ -1,6 +1,5 @@
-import { battlecardSchema, type JsonValue } from '@rivalwatch/shared';
-
 import type { PrismaClient } from '../generated/prisma/client.js';
+import { battlecardSchema, type JsonValue } from '../shared/index.js';
 import { databaseJson, toDto } from './serialize.js';
 
 export class BattlecardRepository {

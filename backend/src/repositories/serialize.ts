@@ -1,7 +1,7 @@
-import { type JsonValue, jsonValueSchema } from '@rivalwatch/shared';
 import type { z } from 'zod';
 
 import { Prisma } from '../generated/prisma/client.js';
+import { type JsonValue, jsonValueSchema } from '../shared/index.js';
 
 export function toDto<T>(schema: z.ZodType<T>, value: unknown): T {
   const serialized: unknown = JSON.parse(JSON.stringify(value));

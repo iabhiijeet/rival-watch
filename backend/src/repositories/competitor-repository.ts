@@ -1,11 +1,10 @@
+import type { PrismaClient } from '../generated/prisma/client.js';
 import {
   type CompetitorCreate,
   competitorSchema,
   type CompetitorUpdate,
   type JsonValue,
-} from '@rivalwatch/shared';
-
-import type { PrismaClient } from '../generated/prisma/client.js';
+} from '../shared/index.js';
 import { databaseJson, toDto } from './serialize.js';
 
 export class CompetitorRepository {

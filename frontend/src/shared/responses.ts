@@ -1,11 +1,11 @@
 import { z } from 'zod';
 
-import { agentRunSchema } from './agent-run.js';
-import { battlecardSchema } from './battlecard.js';
-import { changeSchema } from './change.js';
-import { companySchema } from './company.js';
-import { snapshotSchema } from './snapshot.js';
-import { trackedPageSchema } from './tracked-page.js';
+import { agentRunSchema } from './agent-run';
+import { battlecardSchema } from './battlecard';
+import { changeSchema } from './change';
+import { companySchema } from './company';
+import { snapshotSchema } from './snapshot';
+import { trackedPageSchema } from './tracked-page';
 
 export const agentRunResponseSchema = z.object({ data: agentRunSchema });
 export const changesResponseSchema = z.object({ data: z.array(changeSchema) });

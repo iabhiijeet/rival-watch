@@ -1,6 +1,6 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": { "rootDir": ".", "outDir": ".cache/runtime" },
-  "include": ["scripts/**/*.ts", "prisma/seed.ts"],
+  "include": ["scripts/**/*.ts", "prisma/seed.ts", "src/shared/**/*.ts"],
   "exclude": ["node_modules", "dist", ".cache", "src/**/*.test.ts"]
 }

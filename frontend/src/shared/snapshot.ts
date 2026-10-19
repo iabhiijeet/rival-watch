@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { httpUrlSchema, jsonValueSchema } from './common.js';
+import { httpUrlSchema, jsonValueSchema } from './common';
 
 export const snapshotSchema = z.object({
   id: z.uuid(),

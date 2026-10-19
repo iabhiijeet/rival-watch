@@ -1,3 +1,6 @@
+import { z } from 'zod';
+
+import type { Runtime } from '../config/runtime.js';
 import {
   battlecardsQuerySchema,
   changesQuerySchema,
@@ -9,10 +12,7 @@ import {
   idParamsSchema,
   onboardingConfirmSchema,
   onboardingRequestSchema,
-} from '@rivalwatch/shared';
-import { z } from 'zod';
-
-import type { Runtime } from '../config/runtime.js';
+} from '../shared/index.js';
 import { AppError } from '../utils/app-error.js';
 import { validatedController } from './validated-controller.js';
 

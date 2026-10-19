@@ -1,8 +1,7 @@
-import { type JsonValue, type QueuedJob, queuedJobSchema } from '@rivalwatch/shared';
-
 import { logger } from '../config/logger.js';
 import type { Repositories } from '../repositories/index.js';
 import { toJson } from '../repositories/serialize.js';
+import { type JsonValue, type QueuedJob, queuedJobSchema } from '../shared/index.js';
 import type { AgentEventBus } from './event-bus.js';
 
 export class JobService {

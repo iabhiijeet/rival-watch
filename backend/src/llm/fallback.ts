@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 
-import type { LlmProvider } from '@rivalwatch/shared';
+import type { LlmProvider } from '../shared/index.js';
 
 export function errorStatus(value: unknown): number | undefined {
   if (!value || typeof value !== 'object') return undefined;

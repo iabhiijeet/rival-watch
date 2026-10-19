@@ -1,5 +1,6 @@
-import { healthResponseSchema } from '@rivalwatch/shared';
 import type { RequestHandler } from 'express';
+
+import { healthResponseSchema } from '../shared/index.js';
 
 export const getHealth: RequestHandler = (_req, res) => {
   res.json(

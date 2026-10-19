@@ -1,39 +1,57 @@
 # RivalWatch
 
-An autonomous competitor-intelligence workspace with a Next.js App Router frontend. The API includes
-Prisma/PostgreSQL persistence, Context.dev integration, typed LangGraph workflows, model failover,
-history chat, live event traces, and a credit-free demo mode. The web app includes onboarding,
-a company-scoped dashboard, change diffs, competitor battlecards, streaming chat, and demo controls.
+An autonomous competitor-intelligence workspace split into two independent projects:
+
+- `frontend/` — the Next.js App Router web app (onboarding, company-scoped dashboard, change
+  diffs, battlecards, streaming chat, demo controls).
+- `backend/` — the API server (Prisma/PostgreSQL persistence, Context.dev integration, typed
+  LangGraph workflows, model failover, history chat, live event traces, credit-free demo mode).
+
+Each project is a standalone npm package with its own `package.json`, lockfile, `node_modules`,
+TypeScript config, and test runner. They no longer share an npm workspace. The browser-safe Zod
+schemas are duplicated into `frontend/src/shared` and `backend/src/shared` so neither project
+depends on the other; keep the two copies in sync when you change a contract.
+
+The repository root only carries the README, `docs/`, and `.gitignore`; each project owns its own
+lint and format config.
 
 ## Run locally
 
-Use Node.js 24 and npm 11. The repository uses native npm workspaces; Corepack is not required.
-Run commands from the repository root. On Windows, use `npm.cmd` if PowerShell blocks `npm.ps1`.
+Use Node.js 24 and npm 11. On Windows, use `npm.cmd` if PowerShell blocks `npm.ps1`. Run commands
+from the repository root with `npm --prefix`, or from inside the `frontend/` or `backend/` folder.
 
 ```sh
-npm install
-cp apps/api/.env.example apps/api/.env
-cp apps/web/.env.example apps/web/.env.local
-npm run db:setup
-npm run dev
+npm --prefix backend install
+npm --prefix frontend install
+cp backend/.env.example backend/.env
+cp frontend/.env.example frontend/.env.local
+npm --prefix backend run db:setup
 ```
 
-The defaults enable `MOCK_CONTEXT=true`, `MOCK_LLM=true`, and `DEMO_MODE=true`. Run `npm run db:setup`
-(or `npm run db:migrate`) explicitly after changing the schema; starting the API no longer generates or
-applies migrations. Restricted Windows profiles that cannot answer `os.userInfo()` use an explicit
-`tsc` + Node watch fallback. On first startup, demo mode atomically seeds four competitors, their
-pricing/changelog/careers pages, four days of snapshots, changes, and battlecards. Existing demo
-history is preserved, so subsequent starts skip the transaction. No provider keys are needed.
+Then start each project in its own terminal:
+
+```sh
+npm --prefix backend run dev
+npm --prefix frontend run dev
+```
+
+The defaults enable `MOCK_CONTEXT=true`, `MOCK_LLM=true`, and `DEMO_MODE=true`. Run
+`npm --prefix backend run db:setup` (or `db:migrate`) explicitly after changing the schema; starting
+the API no longer generates or applies migrations. Restricted Windows profiles that cannot answer
+`os.userInfo()` use an explicit `tsc` + Node watch fallback. On first startup, demo mode atomically
+seeds four competitors, their pricing/changelog/careers pages, four days of snapshots, changes, and
+battlecards. Existing demo history is preserved, so subsequent starts skip the transaction. No
+provider keys are needed.
 
 - Web: <http://localhost:3000>
 - API: <http://localhost:4000/health>
 - Events: <http://localhost:4000/events>
 
-In another terminal, run `npm run smoke:api` to exercise health, demo analysis, onboarding, history chat,
-usage, and SSE against the running mock API.
+In another terminal, run `npm --prefix backend run smoke` to exercise health, demo analysis,
+onboarding, history chat, usage, and SSE against the running mock API.
 
-`package-lock.json` is project input; use `npm ci` for repeat installs. CI uses the same lockfile.
-No pnpm installation is needed. The API and web app use the shared schemas to validate transport data
+Each project has its own `package-lock.json`; use `npm ci` inside the matching folder for repeat
+installs. The API and web app use their local copies of the shared schemas to validate transport data
 at both boundaries.
 
 ## Use the web app
@@ -58,23 +76,29 @@ See [the three-minute demo script](docs/demo-script.md).
 ## Verify locally
 
 ```sh
-npm run db:generate
-npm run db:migrate
-npm run typecheck
-npm run lint
-npm test
-npm run build
+npm --prefix backend run db:generate
+npm --prefix backend run db:migrate
+npm --prefix backend run typecheck
+npm --prefix frontend run typecheck
+npm --prefix backend run lint
+npm --prefix frontend run lint
+npm --prefix backend test
+npm --prefix frontend test
+npm --prefix backend run build
+npm --prefix frontend run build
 ```
 
-`npm test` runs the PostgreSQL backend workflow only when `TEST_DATABASE_URL` points at a database
-whose name contains `test`; the test resets its `public` schema before running.
+`npm --prefix backend test` runs the PostgreSQL backend workflow only when `TEST_DATABASE_URL` is set
+to a PostgreSQL database different from `DATABASE_URL`; the test resets its `public` schema before
+running.
 
-With `npm run dev` running in mock mode in another terminal:
+With `npm --prefix backend run dev` and `npm --prefix frontend run dev` running in mock mode in
+another terminal:
 
 ```sh
-npm run smoke:api
+npm --prefix backend run smoke
 npx playwright install chromium
-npm run smoke:web
+npm --prefix frontend run smoke
 ```
 
 The API smoke opens a real SSE reader before simulating a change. The browser smoke exercises
@@ -153,12 +177,12 @@ flowchart LR
 
 Lists accept `limit` (1–100) and `offset`. Competitor creation requires `companyId`, `name`, and
 `websiteUrl`; pages require `competitorId` and `url`, with optional `kind`, `enabled`, and
-`createMonitor`. Bodies, route parameters, and query values are validated with shared Zod schemas.
+`createMonitor`. Bodies, route parameters, and query values are validated with the shared Zod schemas.
 Webhooks additionally validate the original raw bytes and the documented event envelope.
 
 ## Configuration
 
-Copy the app-level `.env.example` files; real `.env` files, local databases, generated clients,
+Copy the project-level `.env.example` files; real `.env` files, local databases, generated clients,
 screenshots, logs, and dependency stores are ignored by Git.
 
 | Variable                                    | Purpose / default                                              |
@@ -186,7 +210,7 @@ Keep `MOCK_LLM=true` if only Context.dev credentials are available: web data is 
 classification and strategy remain deterministic demo reasoning. With `MOCK_LLM=false`, both
 Mistral and NVIDIA keys are required for provider failover. Set `DATABASE_URL` to a separate
 PostgreSQL database to keep real observations apart from fixture history, then run
-`npm run db:migrate` and restart.
+`npm --prefix backend run db:migrate` and restart.
 Live monitors are created during onboarding only when a callback URL is configured, or explicitly
 with `createMonitor: true` when adding a page. Page IDs are appended to callbacks so per-monitor
 signing secrets can be selected **before** parsing JSON. Pausing/deleting tracked pages also
@@ -198,12 +222,12 @@ local cache hits cost zero. Screenshots returned as image data URLs are stored l
 under `/screenshots`; mock images are clearly marked fixtures.
 
 For a bounded live integration check, configure `CONTEXT_DEV_API_KEY` and a separate
-`LIVE_DATABASE_URL` in ignored `apps/api/.env`, then run `npm run verify:context`. It captures
-Linear's pricing page through the worker and emits the normal agent trace, persists a snapshot, and
-records reported credits. This command always uses live Context.dev, mock reasoning, and that
-separate PostgreSQL database; it may consume provider
-credits. No monitor is created. Network-denied environments report a transport code such as
-`EACCES`; that does not establish whether the key is valid. No live-provider success is claimed here.
+`LIVE_DATABASE_URL` in ignored `backend/.env`, then run `npm --prefix backend run verify:context`. It
+captures Linear's pricing page through the worker and emits the normal agent trace, persists a
+snapshot, and records reported credits. This command always uses live Context.dev, mock reasoning, and
+that separate PostgreSQL database; it may consume provider credits. No monitor is created.
+Network-denied environments report a transport code such as `EACCES`; that does not establish whether
+the key is valid. No live-provider success is claimed here.
 
 ## Expose the monitor webhook locally
 
@@ -222,7 +246,7 @@ cloudflared tunnel --url http://localhost:4000
 ```
 
 Set `CONTEXT_WEBHOOK_URL=https://YOUR_TUNNEL_HOST/webhooks/context` and
-`API_PUBLIC_URL=https://YOUR_TUNNEL_HOST` in the API environment, restart, then confirm onboarding
+`API_PUBLIC_URL=https://YOUR_TUNNEL_HOST` in the backend environment, restart, then confirm onboarding
 or add a tracked page with `createMonitor: true`. RivalWatch appends the page ID to the callback and
 persists each monitor's signing secret. Changing a tunnel hostname requires recreating existing
 monitors. Cloudflare Quick Tunnels do not support SSE, so keep `/events` on the local API URL.
@@ -231,32 +255,49 @@ behind an access-controlled gateway for shared deployments.
 
 ## Scripts and layout
 
-| Command                                                        | Purpose                                                           |
-| -------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `npm run dev`                                                  | Build shared contracts and watch both servers plus shared sources |
-| `npm run build`                                                | Generate Prisma Client and build packages in dependency order     |
-| `npm run lint`, `npm run lint:fix`                             | ESLint 9 flat config, Next rules, import ordering                 |
-| `npm run format`, `npm run format:check`                       | Shared Prettier formatting                                        |
-| `npm run typecheck`                                            | Strict app, shared, Prisma tooling, and script checks             |
-| `npm test`, `npm run test:watch`                               | Vitest unit and optional PostgreSQL integration tests             |
-| `npm run db:setup`                                             | Generate the client and apply migrations (run explicitly)         |
-| `npm run db:generate`, `npm run db:migrate`, `npm run db:seed` | Client, committed migrations, idempotent demo seed                |
-| `npm run smoke:api`                                            | HTTP and live SSE smoke test against the running mock API         |
+Run commands from the repository root with `npm --prefix <project> run <script>`, or from inside the
+matching project folder.
 
-`npm run smoke:web` runs the browser workflow. `npm run verify:context` performs the bounded live
-capture described above. The API's compiled tooling also keeps seed/smoke commands usable in
-restricted Windows profiles.
+Backend scripts (`npm --prefix backend run <script>`):
 
-`apps/web/src/app` contains thin routes; `src/components/{layout,competitors,changes,agent-feed,chat,ui}`
-contains feature components and shadcn/ui primitives. `src/hooks` owns query, SSE, chat, and onboarding
-state. `src/lib` owns the schema-validating API client and view transformations. The company selector
-persists only a local company ID, never credentials. Lists currently display up to 100 records.
-`apps/api/src/{routes,controllers,services,repositories,integrations,agents,llm,config,middleware,utils,types}`
-contains the layered backend. `packages/shared/src` owns browser-safe schemas and inferred transport
-types. Prisma schema, migration, and seed entry point live in `apps/api/prisma`.
+| Command                     | Purpose                                                   |
+| --------------------------- | --------------------------------------------------------- |
+| `dev`                       | Watch and run the API                                     |
+| `build`                     | Generate Prisma Client and compile to `dist/`             |
+| `start`                     | Run the compiled server (`dist/server.js`)                |
+| `typecheck`                 | Strict app and Prisma tooling checks                      |
+| `test`, `test:watch`        | Vitest unit and optional PostgreSQL integration tests     |
+| `db:setup`                  | Generate the client and apply migrations (run explicitly) |
+| `db:generate`, `db:migrate` | Client and committed migrations                           |
+| `db:seed`                   | Idempotent demo seed                                      |
+| `smoke`                     | HTTP and live SSE smoke test against the running mock API |
+| `verify:context`            | Bounded live Context.dev capture                          |
+| `lint`, `lint:fix`          | ESLint over the backend                                   |
+| `format`, `format:check`    | Prettier write/check for the backend                      |
 
-For production, run `npm run build`, apply `npm run db:migrate`, then start each app with
-`npm run start --workspace @rivalwatch/api` and `npm run start --workspace @rivalwatch/web` in separate processes.
+Frontend scripts (`npm --prefix frontend run <script>`):
+
+| Command              | Purpose                                      |
+| -------------------- | -------------------------------------------- |
+| `dev`                | Next.js dev server on port 3000              |
+| `build`, `start`     | Production build and server                  |
+| `typecheck`          | `next typegen` plus strict TypeScript checks |
+| `test`, `test:watch` | Vitest component and unit tests              |
+| `smoke`              | Playwright browser workflow smoke test       |
+| `lint`, `lint:fix`   | ESLint with Next.js rules over the frontend  |
+| `format`, `format:check` | Prettier write/check for the frontend    |
+
+`backend/src/{routes,controllers,services,repositories,integrations,agents,llm,config,middleware,utils,types}`
+contains the layered backend; Prisma schema, migration, and seed entry point live in
+`backend/prisma`. `frontend/src/app` contains thin routes;
+`src/components/{layout,competitors,changes,agent-feed,chat,ui}` contains feature components and
+shadcn/ui primitives. `src/hooks` owns query, SSE, chat, and onboarding state. `src/lib` owns the
+schema-validating API client and view transformations. The company selector persists only a local
+company ID, never credentials. Lists currently display up to 100 records.
+
+For production, run `npm --prefix frontend run build` and `npm --prefix backend run build`, apply
+`npm --prefix backend run db:migrate`, then start each project with `npm --prefix backend run start`
+and `npm --prefix frontend run start` in separate processes.
 Run one API worker per database: startup recovery requeues in-flight runs, so concurrent workers
 would reset each other's jobs. Shutdown stops accepting work, closes SSE clients, drains the worker,
 and disconnects Prisma, with a ten-second process deadline.
@@ -266,12 +307,13 @@ and disconnects Prisma, with a ten-second process deadline.
 - Kebab-case files, PascalCase components/types/classes, camelCase functions.
 - Routes → controllers → services → repositories/integrations; agents orchestrate those services.
 - Strict TypeScript, `unknown` at external boundaries, Zod validation, and inferred shared types.
-- Use `.js` relative imports in API/shared ESM. Web `@/*` resolves to `src`; `@shared/*` is a source
-  alias for bundlers. API runtime imports use `@rivalwatch/shared` workspace exports.
+- The shared schemas live in `frontend/src/shared` and `backend/src/shared`. The frontend imports them
+  through the `@rivalwatch/shared` TypeScript path alias; the backend imports them with relative paths
+  and the `.js` extensions required by Node ESM. Update both copies together.
+- Use `.js` relative imports in backend ESM. Web `@/*` resolves to `src`; `@shared/*` is a source
+  alias for bundlers.
 - Expected HTTP failures use `AppError`; logs are structured and omit request bodies and URLs.
 - Tests are colocated as `*.test.ts`; non-trivial logic has unit or workflow integration coverage.
-- Husky/lint-staged enforce lint/format on commit; commitlint expects Conventional Commits.
-  Initialize Git if needed and run `npm exec --no -- husky` to activate hooks.
 
 See [architecture and graph diagrams](docs/architecture.md), the
 [official Context.dev SDK guide](https://docs.context.dev/sdks/typescript), and

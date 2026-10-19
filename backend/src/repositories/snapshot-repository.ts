@@ -1,8 +1,7 @@
 import { createHash } from 'node:crypto';
 
-import { type JsonValue, snapshotSchema } from '@rivalwatch/shared';
-
 import type { PrismaClient } from '../generated/prisma/client.js';
+import { type JsonValue, snapshotSchema } from '../shared/index.js';
 import { databaseJson, toDto } from './serialize.js';
 
 export type SnapshotInput = {

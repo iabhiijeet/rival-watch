@@ -1,7 +1,7 @@
-import { webhookQuerySchema } from '@rivalwatch/shared';
 import { z } from 'zod';
 
 import type { WebhookService } from '../services/webhook-service.js';
+import { webhookQuerySchema } from '../shared/index.js';
 import { validatedController } from './validated-controller.js';
 
 export function createWebhookController(service: Pick<WebhookService, 'accept'>) {

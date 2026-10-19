@@ -1,5 +1,6 @@
-import { httpUrlSchema, jsonValueSchema } from '@rivalwatch/shared';
 import { z } from 'zod';
+
+import { httpUrlSchema, jsonValueSchema } from '../../shared/index.js';
 
 export const searchResultSchema = z.object({
   title: z.string(),

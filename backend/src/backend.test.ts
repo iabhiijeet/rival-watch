@@ -1,11 +1,6 @@
 import { readFile } from 'node:fs/promises';
 
-import {
-  agentRunResponseSchema,
-  changesResponseSchema,
-  onboardingResultSchema,
-  trackedPagesResponseSchema,
-} from '@rivalwatch/shared';
+import { parse } from 'dotenv';
 import { Client } from 'pg';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -13,18 +8,30 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from './app.js';
 import { parseEnv } from './config/env.js';
 import { createRuntime, type Runtime } from './config/runtime.js';
+import {
+  agentRunResponseSchema,
+  changesResponseSchema,
+  onboardingResultSchema,
+  trackedPagesResponseSchema,
+} from './shared/index.js';
 
-const testDatabaseUrl = process.env.TEST_DATABASE_URL;
+const apiEnv = parse(await readFile(new URL('../.env', import.meta.url), 'utf8').catch(() => ''));
+const testDatabaseUrl = process.env.TEST_DATABASE_URL ?? apiEnv.TEST_DATABASE_URL;
+const configuredDatabaseUrl = process.env.DATABASE_URL ?? apiEnv.DATABASE_URL;
 const hasTestDatabase =
   testDatabaseUrl !== undefined &&
-  new URL(testDatabaseUrl).pathname.slice(1).toLowerCase().includes('test');
+  testDatabaseUrl !== '' &&
+  testDatabaseUrl !== configuredDatabaseUrl &&
+  /^postgres(ql)?:\/\//.test(testDatabaseUrl);
 const describeWithDatabase = hasTestDatabase ? describe : describe.skip;
 
 if (testDatabaseUrl && !hasTestDatabase) {
-  console.warn('Skipping mock backend workflows: TEST_DATABASE_URL must point at a test database');
+  console.warn(
+    'Skipping mock backend workflows: TEST_DATABASE_URL must be a PostgreSQL URL that differs from DATABASE_URL',
+  );
 }
 
-describeWithDatabase('mock backend workflows', () => {
+describeWithDatabase('mock backend workflows', { timeout: 60_000 }, () => {
   let runtime: Runtime;
   let app: ReturnType<typeof createApp>;
   beforeAll(async () => {
@@ -51,7 +58,7 @@ describeWithDatabase('mock backend workflows', () => {
     runtime = createRuntime(config);
     await runtime.start();
     app = createApp(config, runtime);
-  });
+  }, 120_000);
   afterAll(async () => {
     if (runtime) await runtime.close();
   });
@@ -172,7 +179,7 @@ describeWithDatabase('mock backend workflows', () => {
     const result = await request(app)
       .post('/chat')
       .set('Accept', 'text/event-stream')
-      .send({ message: 'What has Orbitly changed this month?' })
+      .send({ message: 'What has changed this month?' })
       .expect(200);
     expect(result.headers['content-type']).toContain('text/event-stream');
     expect(result.text).toContain('"type":"delta"');

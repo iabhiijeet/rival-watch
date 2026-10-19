@@ -1,13 +1,13 @@
 import { HumanMessage, SystemMessage } from '@langchain/core/messages';
 import { tool } from '@langchain/core/tools';
 import { createReactAgent } from '@langchain/langgraph/prebuilt';
-import type { ChatRequest, ChatStreamEvent } from '@rivalwatch/shared';
 import { z } from 'zod';
 
 import type { LlmService } from '../llm/llm-service.js';
 import { createChatModel } from '../llm/provider-factory.js';
 import type { Repositories } from '../repositories/index.js';
 import { type AgentEventBus, traceNode } from '../services/event-bus.js';
+import type { ChatRequest, ChatStreamEvent } from '../shared/index.js';
 import { AppError } from '../utils/app-error.js';
 
 export function monthStart(now = new Date()) {

@@ -1,6 +1,5 @@
 import { createHmac } from 'node:crypto';
 
-import type { AgentRun, TrackedPage } from '@rivalwatch/shared';
 import express from 'express';
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
@@ -9,6 +8,7 @@ import { parseEnv } from '../config/env.js';
 import { errorHandler } from '../middleware/error-handler.js';
 import { requestId } from '../middleware/request-id.js';
 import { WebhookService } from '../services/webhook-service.js';
+import type { AgentRun, TrackedPage } from '../shared/index.js';
 import { createWebhookController } from './webhook-controller.js';
 
 const pageId = '30000000-0000-4000-8000-000000000001';

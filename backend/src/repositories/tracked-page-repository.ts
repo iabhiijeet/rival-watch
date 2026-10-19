@@ -1,6 +1,5 @@
-import { type PageKind, trackedPageSchema } from '@rivalwatch/shared';
-
 import type { PrismaClient } from '../generated/prisma/client.js';
+import { type PageKind, trackedPageSchema } from '../shared/index.js';
 import { toDto } from './serialize.js';
 
 export class TrackedPageRepository {

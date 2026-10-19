@@ -1,5 +1,4 @@
-import type { Change, Snapshot } from '@rivalwatch/shared';
-
+import type { Change, Snapshot } from '../shared/index.js';
 import { AppError } from '../utils/app-error.js';
 
 function escapeText(value: string) {

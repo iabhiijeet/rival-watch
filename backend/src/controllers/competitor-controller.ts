@@ -1,12 +1,12 @@
+import { z } from 'zod';
+
+import type { IntelligenceService } from '../services/intelligence-service.js';
 import {
   competitorCreateSchema,
   competitorQuerySchema,
   competitorUpdateSchema,
   idParamsSchema,
-} from '@rivalwatch/shared';
-import { z } from 'zod';
-
-import type { IntelligenceService } from '../services/intelligence-service.js';
+} from '../shared/index.js';
 import { validatedController } from './validated-controller.js';
 
 export function createCompetitorController(service: IntelligenceService) {

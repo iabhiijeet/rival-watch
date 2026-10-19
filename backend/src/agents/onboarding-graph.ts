@@ -1,10 +1,4 @@
 import { Annotation, END, START, StateGraph } from '@langchain/langgraph';
-import {
-  type Company,
-  type DiscoveredCompetitors,
-  discoveredCompetitorsSchema,
-  type PageKind,
-} from '@rivalwatch/shared';
 
 import type { ApiConfig } from '../config/env.js';
 import type { ContextService } from '../integrations/context-dev/context-service.js';
@@ -12,6 +6,12 @@ import type { LlmService } from '../llm/llm-service.js';
 import type { Repositories } from '../repositories/index.js';
 import { type AgentEventBus, traceNode } from '../services/event-bus.js';
 import type { MonitoringService } from '../services/monitoring-service.js';
+import {
+  type Company,
+  type DiscoveredCompetitors,
+  discoveredCompetitorsSchema,
+  type PageKind,
+} from '../shared/index.js';
 import { AppError } from '../utils/app-error.js';
 
 const OnboardingState = Annotation.Root({

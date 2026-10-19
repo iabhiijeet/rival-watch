@@ -1,6 +1,5 @@
-import { type UsageEntry, usageEntrySchema } from '@rivalwatch/shared';
-
 import type { PrismaClient } from '../generated/prisma/client.js';
+import { type UsageEntry, usageEntrySchema } from '../shared/index.js';
 import { toDto } from './serialize.js';
 
 export class UsageRepository {

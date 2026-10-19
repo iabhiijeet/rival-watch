@@ -1,10 +1,10 @@
 import { HumanMessage, SystemMessage } from '@langchain/core/messages';
-import type { LlmProvider } from '@rivalwatch/shared';
 import type { z } from 'zod';
 
 import type { ApiConfig } from '../config/env.js';
 import { logger } from '../config/logger.js';
 import type { AgentEventBus, TraceContext } from '../services/event-bus.js';
+import type { LlmProvider } from '../shared/index.js';
 import { AppError } from '../utils/app-error.js';
 import { withProviderFallback } from './fallback.js';
 import { createChatModel } from './provider-factory.js';

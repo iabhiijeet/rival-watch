@@ -1,9 +1,9 @@
 import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { ChatMistralAI } from '@langchain/mistralai';
 import { ChatOpenAI } from '@langchain/openai';
-import type { LlmProvider } from '@rivalwatch/shared';
 
 import type { ApiConfig } from '../config/env.js';
+import type { LlmProvider } from '../shared/index.js';
 import { AppError } from '../utils/app-error.js';
 
 export function createChatModel(

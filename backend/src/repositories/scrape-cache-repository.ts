@@ -1,6 +1,5 @@
-import type { JsonValue } from '@rivalwatch/shared';
-
 import type { PrismaClient } from '../generated/prisma/client.js';
+import type { JsonValue } from '../shared/index.js';
 import { databaseJson } from './serialize.js';
 
 export class ScrapeCacheRepository {

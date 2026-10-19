@@ -1,7 +1,7 @@
-import type { ApiErrorResponse } from '@rivalwatch/shared';
 import type { ErrorRequestHandler } from 'express';
 
 import { logger } from '../config/logger.js';
+import type { ApiErrorResponse } from '../shared/index.js';
 import { AppError } from '../utils/app-error.js';
 
 export const errorHandler: ErrorRequestHandler = (error: unknown, req, res, next) => {

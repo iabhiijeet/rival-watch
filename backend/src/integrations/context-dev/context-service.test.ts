@@ -1,7 +1,7 @@
-import type { JsonValue } from '@rivalwatch/shared';
 import { describe, expect, it, vi } from 'vitest';
 
 import { parseEnv } from '../../config/env.js';
+import type { JsonValue } from '../../shared/index.js';
 import { ContextService } from './context-service.js';
 import { MockContextGateway } from './mock-gateway.js';
 

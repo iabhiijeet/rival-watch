@@ -1,8 +1,7 @@
-import { contextWebhookSchema } from '@rivalwatch/shared';
-
 import type { ApiConfig } from '../config/env.js';
 import { verifyContextSignature } from '../integrations/context-dev/webhook-signature.js';
 import type { Repositories } from '../repositories/index.js';
+import { contextWebhookSchema } from '../shared/index.js';
 import { AppError } from '../utils/app-error.js';
 import type { JobService } from './job-service.js';
 
