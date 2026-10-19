@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" role="img" aria-label="Demo pricing page screenshot fixture">
+  <rect width="1280" height="720" fill="#f8fafc"/>
+  <g font-family="Arial,sans-serif" fill="#0f172a">
+    <text x="100" y="110" font-size="24">RivalWatch · Demo page capture</text>
+    <text x="100" y="200" font-size="48" font-weight="bold">Plans for growing teams</text>
+    <rect x="100" y="260" width="460" height="320" rx="16" fill="white" stroke="#cbd5e1"/>
+    <rect x="600" y="260" width="460" height="320" rx="16" fill="white" stroke="#2563eb"/>
+    <text x="140" y="325" font-size="28">Starter</text><text x="140" y="405" font-size="44">$19 / month</text>
+    <text x="640" y="325" font-size="28">Pro</text><text x="640" y="405" font-size="44">$49 / month</text>
+    <text x="140" y="480" font-size="20">Competitor monitoring</text><text x="640" y="480" font-size="20">Team collaboration and daily alerts</text>
+    <text x="100" y="650" font-size="18" fill="#64748b">Static mock image. Actual simulated content and prices are recorded in snapshots.</text>
+  </g>
+</svg>

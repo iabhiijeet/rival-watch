@@ -1,0 +1,6 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "rootDir": ".", "noEmit": true, "allowImportingTsExtensions": true },
+  "include": ["prisma.config.ts", "prisma/seed.ts", "scripts/**/*.ts"],
+  "exclude": ["node_modules", "dist"]
+}

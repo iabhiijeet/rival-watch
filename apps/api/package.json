@@ -1,0 +1,47 @@
+{
+  "name": "@rivalwatch/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "prisma generate && node scripts/dev.ts",
+    "build": "prisma generate && tsc -p tsconfig.build.json",
+    "start": "node --enable-source-maps dist/server.js",
+    "typecheck": "prisma generate && tsc -p tsconfig.json --noEmit && tsc -p tsconfig.tooling.json",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate deploy",
+    "db:setup": "prisma generate && prisma migrate deploy",
+    "db:seed": "tsc -p tsconfig.runtime.json && prisma db seed",
+    "smoke": "tsc -p tsconfig.runtime.json && node .cache/runtime/scripts/smoke-api.js",
+    "verify:context": "tsc -p tsconfig.runtime.json && node .cache/runtime/scripts/verify-context.js"
+  },
+  "dependencies": {
+    "@langchain/core": "^1.0.0",
+    "@langchain/langgraph": "^1.0.0",
+    "@langchain/mistralai": "^1.0.0",
+    "@langchain/openai": "^1.0.0",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "^7.0.0",
+    "@rivalwatch/shared": "0.1.0",
+    "context.dev": "3.7.0",
+    "cors": "^2.8.5",
+    "diff": "^8.0.2",
+    "dotenv": "^17.2.3",
+    "express": "^5.1.0",
+    "helmet": "^8.1.0",
+    "langchain": "^1.0.0",
+    "pg": "8.16.3",
+    "pino": "^10.0.0",
+    "pino-http": "^11.0.0",
+    "zod": "^4.1.12"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.3",
+    "@types/pg": "8.15.6",
+    "@types/supertest": "^6.0.3",
+    "prisma": "^7.0.0",
+    "supertest": "^7.1.4",
+    "tsx": "^4.20.6"
+  }
+}

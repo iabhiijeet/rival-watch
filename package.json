@@ -1,0 +1,65 @@
+{
+  "name": "rivalwatch",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "npm@11.17.0",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=24 <25",
+    "npm": ">=11 <12"
+  },
+  "scripts": {
+    "dev": "npm run build --workspace @rivalwatch/shared && concurrently --kill-others --names shared,api,web \"npm run dev --workspace @rivalwatch/shared\" \"npm run dev --workspace @rivalwatch/api\" \"npm run dev --workspace @rivalwatch/web\"",
+    "build": "npm run build --workspace @rivalwatch/shared && npm run build --workspace @rivalwatch/api && npm run build --workspace @rivalwatch/web",
+    "lint": "eslint . --max-warnings 0",
+    "lint:fix": "eslint . --fix --max-warnings 0",
+    "format": "prettier . --write",
+    "format:check": "prettier . --check",
+    "typecheck": "npm run build --workspace @rivalwatch/shared && npm run typecheck --workspaces",
+    "test": "npm run build --workspace @rivalwatch/shared && npm run db:generate && vitest run",
+    "test:watch": "npm run build --workspace @rivalwatch/shared && npm run db:generate && vitest",
+    "db:generate": "npm run db:generate --workspace @rivalwatch/api",
+    "db:migrate": "npm run db:migrate --workspace @rivalwatch/api",
+    "db:setup": "npm run db:setup --workspace @rivalwatch/api",
+    "db:seed": "npm run build --workspace @rivalwatch/shared && npm run db:generate && npm run db:migrate && npm run db:seed --workspace @rivalwatch/api",
+    "smoke:api": "npm run smoke --workspace @rivalwatch/api",
+    "smoke:web": "node apps/web/scripts/smoke-web.ts",
+    "verify:context": "npm run build --workspace @rivalwatch/shared && npm run db:generate && npm run verify:context --workspace @rivalwatch/api",
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.56.0",
+    "@testing-library/react": "^16.3.0",
+    "@testing-library/jest-dom": "^6.9.1",
+    "@testing-library/user-event": "^14.6.1",
+    "jsdom": "^27.0.1",
+    "@commitlint/cli": "^20.1.0",
+    "@commitlint/config-conventional": "^20.0.0",
+    "@eslint/js": "^9.39.1",
+    "@next/eslint-plugin-next": "16.4.2",
+    "@types/node": "^24.0.0",
+    "concurrently": "^9.2.1",
+    "eslint": "^9.39.1",
+    "eslint-config-prettier": "^10.1.8",
+    "eslint-plugin-simple-import-sort": "^12.1.1",
+    "eslint-plugin-react-hooks": "^7.0.0",
+    "globals": "^16.5.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^16.2.6",
+    "prettier": "^3.6.2",
+    "typescript": "5.9.3",
+    "typescript-eslint": "^8.46.1",
+    "vitest": "^4.0.0"
+  },
+  "lint-staged": {
+    "*.{js,mjs,cjs,ts,tsx}": [
+      "eslint --fix --max-warnings 0",
+      "prettier --write"
+    ],
+    "*.{json,jsonc,yaml,yml,md,css}": "prettier --write"
+  }
+}

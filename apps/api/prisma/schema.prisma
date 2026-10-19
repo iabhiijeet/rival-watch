@@ -1,0 +1,156 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Company {
+  id           String       @id @default(uuid())
+  name         String
+  websiteUrl   String       @unique
+  description  String?
+  brand        Json?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  competitors  Competitor[]
+  agentRuns    AgentRun[]
+}
+
+model Competitor {
+  id           String        @id @default(uuid())
+  companyId    String
+  company      Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  name         String
+  websiteUrl   String
+  description  String?
+  brand        Json?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  pages        TrackedPage[]
+  snapshots    Snapshot[]
+  changes      Change[]
+  battlecard   Battlecard?
+
+  @@unique([companyId, websiteUrl])
+}
+
+model TrackedPage {
+  id            String      @id @default(uuid())
+  competitorId  String
+  competitor    Competitor  @relation(fields: [competitorId], references: [id], onDelete: Cascade)
+  url           String
+  kind          String      @default("other")
+  enabled       Boolean     @default(true)
+  monitorId     String?     @unique
+  webhookSecret String?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  snapshots     Snapshot[]
+  changes       Change[]
+  agentRuns     AgentRun[]
+
+  @@unique([competitorId, url])
+  @@index([url])
+}
+
+model Snapshot {
+  id             String      @id @default(uuid())
+  pageId         String
+  page           TrackedPage @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  competitorId   String
+  competitor     Competitor  @relation(fields: [competitorId], references: [id], onDelete: Cascade)
+  agentRunId     String?     @unique
+  sourceUrl      String
+  content        String
+  contentHash    String
+  extractedJson  Json?
+  screenshotUrl  String?
+  createdAt      DateTime    @default(now())
+  previousChanges Change[]   @relation("BeforeSnapshot")
+  currentChanges  Change[]   @relation("AfterSnapshot")
+
+  @@index([pageId, createdAt])
+}
+
+model Change {
+  id                 String      @id @default(uuid())
+  competitorId       String
+  competitor         Competitor  @relation(fields: [competitorId], references: [id], onDelete: Cascade)
+  pageId             String
+  page               TrackedPage @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  agentRunId         String      @unique
+  previousSnapshotId String?
+  previousSnapshot   Snapshot?   @relation("BeforeSnapshot", fields: [previousSnapshotId], references: [id], onDelete: SetNull)
+  currentSnapshotId  String
+  currentSnapshot    Snapshot    @relation("AfterSnapshot", fields: [currentSnapshotId], references: [id], onDelete: Cascade)
+  summary            String
+  diff               String
+  classification     String
+  reasoning          String
+  impact             String?
+  recommendation     String?
+  detectedAt         DateTime    @default(now())
+
+  @@index([competitorId, detectedAt])
+  @@index([classification, detectedAt])
+}
+
+model Battlecard {
+  id            String     @id @default(uuid())
+  competitorId  String     @unique
+  competitor    Competitor @relation(fields: [competitorId], references: [id], onDelete: Cascade)
+  content       Json
+  generatedAt   DateTime   @default(now())
+}
+
+model AgentRun {
+  id              String       @id @default(uuid())
+  kind            String
+  status          String       @default("queued")
+  companyId       String?
+  company         Company?     @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  pageId          String?
+  page            TrackedPage? @relation(fields: [pageId], references: [id], onDelete: SetNull)
+  externalEventId String?      @unique
+  input           Json
+  result          Json?
+  error           String?
+  createdAt       DateTime     @default(now())
+  startedAt       DateTime?
+  completedAt     DateTime?
+  events          AgentEventRecord[]
+
+  @@index([status, createdAt])
+}
+
+model AgentEventRecord {
+  sequence Int      @id @default(autoincrement())
+  id       String   @unique
+  runId    String
+  run      AgentRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  payload  Json
+
+  @@index([runId, sequence])
+}
+
+model UsageLog {
+  id          String   @id @default(uuid())
+  operation   String
+  creditsUsed Float?
+  mocked      Boolean
+  cached      Boolean
+  success     Boolean
+  durationMs  Int
+  createdAt   DateTime @default(now())
+}
+
+model ScrapeCache {
+  key       String   @id
+  result    Json
+  expiresAt DateTime
+}

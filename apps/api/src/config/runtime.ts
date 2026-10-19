@@ -1,0 +1,141 @@
+import { createChangeAnalysisGraph } from '../agents/change-analysis-graph.js';
+import { ChatAgent } from '../agents/chat-agent.js';
+import { createOnboardingGraph } from '../agents/onboarding-graph.js';
+import { ContextService } from '../integrations/context-dev/context-service.js';
+import { MockContextGateway } from '../integrations/context-dev/mock-gateway.js';
+import { ScreenshotStorage } from '../integrations/context-dev/screenshot-storage.js';
+import { SdkContextGateway } from '../integrations/context-dev/sdk-gateway.js';
+import { SlackNotifier } from '../integrations/slack-notifier.js';
+import { LlmService } from '../llm/llm-service.js';
+import { seedDemo } from '../repositories/demo-seed.js';
+import { createRepositories } from '../repositories/index.js';
+import { toJson } from '../repositories/serialize.js';
+import { ClassificationService } from '../services/classification-service.js';
+import { AgentEventBus } from '../services/event-bus.js';
+import { EventStreamService } from '../services/event-stream-service.js';
+import { IntelligenceService } from '../services/intelligence-service.js';
+import { JobService } from '../services/job-service.js';
+import { MonitoringService } from '../services/monitoring-service.js';
+import { WebhookService } from '../services/webhook-service.js';
+import { AppError } from '../utils/app-error.js';
+import { createDatabase } from './database.js';
+import type { ApiConfig } from './env.js';
+
+export function createRuntime(config: ApiConfig) {
+  const db = createDatabase(config.DATABASE_URL);
+  const repositories = createRepositories(db);
+  const events = new AgentEventBus(repositories.events);
+  const screenshots = new ScreenshotStorage(config.API_PUBLIC_URL);
+  const mockGateway = config.MOCK_CONTEXT
+    ? new MockContextGateway(config.API_PUBLIC_URL, async (url) => {
+        const page = await repositories.pages.findByUrl(url);
+        return page ? ((await repositories.snapshots.latest(page.id))?.content ?? null) : null;
+      })
+    : null;
+  const context = new ContextService(
+    config,
+    mockGateway ?? new SdkContextGateway(config),
+    repositories,
+    screenshots,
+    events,
+  );
+  const llm = new LlmService(config, events);
+  const classifier = new ClassificationService(llm);
+  const notifier = new SlackNotifier(config.SLACK_WEBHOOK_URL);
+  const monitoring = new MonitoringService(config, context, repositories.pages);
+  const chat = new ChatAgent(repositories, llm, events);
+  const changeGraph = createChangeAnalysisGraph({
+    repositories,
+    context,
+    classifier,
+    llm,
+    events,
+    notifier,
+  });
+  const onboardingGraph = createOnboardingGraph({
+    config,
+    repositories,
+    context,
+    llm,
+    events,
+    monitoring,
+  });
+  const jobs = new JobService(repositories.runs, events);
+  const intelligence = new IntelligenceService(repositories, jobs, chat, monitoring, events);
+  const webhooks = new WebhookService(config, repositories.pages, jobs);
+  const streams = new EventStreamService(events, repositories.events);
+
+  jobs.setExecutor(async (runId, job) => {
+    if (job.kind === 'onboarding') {
+      const result = await onboardingGraph.invoke({
+        runId,
+        websiteUrl: job.websiteUrl,
+        discoverOnly: job.discoverOnly,
+        selected: job.selected,
+      });
+      return toJson({
+        company: result.company,
+        competitorIds: result.competitorIds,
+        pageIds: result.pageIds,
+        suggestions: result.discovered.competitors,
+        discoverOnly: job.discoverOnly,
+      });
+    }
+    let pageId = job.pageId;
+    if (job.kind === 'demo') {
+      if (!config.DEMO_MODE || !mockGateway)
+        throw new AppError('Demo simulation is disabled', 403, 'DEMO_DISABLED');
+      if (!pageId) {
+        const pages = await repositories.pages.list(undefined, 100);
+        pageId = pages.find((page) => page.kind === 'pricing' && page.enabled)?.id;
+      }
+      if (!pageId)
+        throw new AppError('No demo pricing page exists; seed or onboard first', 404, 'NOT_FOUND');
+      const page = await intelligence.page(pageId);
+      const previous = await repositories.snapshots.latest(page.id);
+      const oldContent = previous?.content ?? '# Pricing\nPro: $49/month';
+      const changed = /\$(\d+(?:\.\d+)?)/.test(oldContent)
+        ? oldContent.replace(
+            /\$(\d+(?:\.\d+)?)/,
+            (_match, amount: string) => `$${(Number(amount) * 0.8).toFixed(2)}`,
+          )
+        : `${oldContent}\nEnterprise plan launched with SOC 2 support.`;
+      const existing = await repositories.snapshots.forRun(runId);
+      mockGateway.setPage(page.url, existing?.content ?? job.content ?? changed);
+    }
+    if (!pageId) throw new AppError('A tracked page is required', 400, 'INVALID_JOB');
+    const result = await changeGraph.invoke({ runId, pageId });
+    return toJson({
+      pageId,
+      snapshotId: result.current.id,
+      change: result.change,
+      classification: result.classification,
+      notification: result.notification,
+    });
+  });
+
+  return {
+    db,
+    repositories,
+    events,
+    context,
+    jobs,
+    intelligence,
+    webhooks,
+    streams,
+    seedDemo: () => seedDemo(db, config.API_PUBLIC_URL),
+    async start() {
+      await db.$connect();
+      if (config.DEMO_MODE) await seedDemo(db, config.API_PUBLIC_URL);
+      await repositories.cache.prune();
+      await jobs.start();
+    },
+    async close() {
+      streams.close();
+      await jobs.stop();
+      await events.flush();
+      await db.$disconnect();
+    },
+  };
+}
+export type Runtime = ReturnType<typeof createRuntime>;
