@@ -4,14 +4,15 @@ import type { z } from 'zod';
 import { validate } from '../middleware/validate.js';
 
 export function validatedController<T>(
-  schema: z.ZodType<T>,
+  _schema: z.ZodType<T>,
   action: (input: T, req: Request, res: Response) => unknown | Promise<unknown>,
 ): RequestHandler[] {
   return [
-    validate(schema),
+    validate(_schema),
     async (req, res) => {
-      // Re-parse the middleware result at the typed boundary instead of asserting Express's untyped locals.
-      await action(schema.parse(res.locals.validated), req, res);
+      // `validate` already parsed (and possibly transformed) the request. Parsing again
+      // would fail for schemas like `z.stringbool()` whose output is not valid input.
+      await action(res.locals.validated as T, req, res);
     },
   ];
 }

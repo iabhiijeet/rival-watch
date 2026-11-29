@@ -36,16 +36,24 @@ npm --prefix backend run dev
 npm --prefix frontend run dev
 ```
 
-The defaults enable `MOCK_CONTEXT=true`, `MOCK_LLM=true`, and `DEMO_MODE=true`. Run
+`backend/.env.example` starts in mock/demo mode with `MOCK_CONTEXT=true`, `MOCK_LLM=true`, and
+`DEMO_MODE=true`. For live local use, set all three to `false` in the ignored `backend/.env` and
+provide the provider keys described in [Configuration](#configuration). Run
 `npm --prefix backend run db:generate` after installing or changing `schema.prisma` (the generated
 client is git-ignored), and `npm --prefix backend run db:setup` (or `db:migrate`) explicitly after
 changing the schema. `npm run dev` no longer generates the client or applies migrations; `build`,
 `typecheck`, and `test` still generate it so those checks work from a clean install. Restricted
-Windows profiles that cannot answer `os.userInfo()` use an explicit `tsc` + Node watch fallback. On first startup, demo mode atomically
-seeds four competitors, their pricing/changelog/careers pages, four days of snapshots, changes, and
-battlecards, plus a default alert rule and a daily check schedule per page. Existing demo history is
-preserved, so subsequent starts skip the transaction. No provider keys are needed. Production always
-defaults the three flags to `false` and refuses to start with mock or demo flags enabled.
+Windows profiles that cannot answer `os.userInfo()` use an explicit `tsc` + Node watch fallback.
+
+The public Shark Tank India CSV is imported automatically on first startup when its table is empty;
+you can also run `npm --prefix backend run db:import-shark-tank` explicitly. See
+[Shark Tank India dataset](#shark-tank-india-dataset) for provenance. In demo mode, first startup
+atomically seeds four competitors, their pricing/changelog/careers pages, four days of snapshots,
+changes, and battlecards, plus a default alert rule and a daily check schedule per page. Existing
+demo history is preserved, so subsequent starts skip the transaction. No provider keys are needed in
+demo mode. Production always defaults the three flags to `false` and refuses to start with mock or
+demo flags enabled. Use `npm --prefix backend run db:clear-demo` to remove the synthetic
+`RivalWatch Demo` workspace and its related rows from a live database.
 
 - Web: <http://localhost:3000>
 - API: <http://localhost:4000/health>
@@ -75,6 +83,10 @@ at both boundaries.
    CSV** to download the currently loaded change history.
 9. On a competitor's tracked-page list, set **Auto-check** to hourly, 6-hourly, 12-hourly, daily, or
    off. The backend scheduler enqueues real analysis runs for due pages.
+10. Open **Shark Tank** to browse all 702 pitched startups by industry and auto-classified idea
+    tags, with pagination, search, season, deal filters, and clickable category chips. Click a startup
+    for on-show terms, **Research current status** for sourced valuation/status evidence, and **Find
+    competitors** for live alternatives. Both research actions cache for seven days.
 
 **Seed demo history** is idempotent and preserves existing data. To see that history, select
 **RivalWatch Demo** in the company selector. The theme button toggles dark mode. Every data view
@@ -163,34 +175,43 @@ flowchart LR
 
 ## API
 
-| Method             | Path                           | Behavior                                                     |
-| ------------------ | ------------------------------ | ------------------------------------------------------------ |
-| GET                | `/health`                      | Process liveness                                             |
-| GET                | `/companies`                   | Discover company IDs                                         |
-| POST               | `/onboarding/start`            | Queue onboarding from `{ websiteUrl }`                       |
-| GET, POST          | `/competitors`                 | List or create competitors                                   |
-| GET, PATCH, DELETE | `/competitors/:id`             | Read, update, delete                                         |
-| GET, POST          | `/tracked-pages`               | List or create tracked pages                                 |
-| GET, PATCH, DELETE | `/tracked-pages/:id`           | Read, enable/disable, delete                                 |
-| GET                | `/tracked-pages/:id/snapshots` | Immutable page history                                       |
-| POST               | `/changes/check-now`           | Queue a fresh check with `{ pageId }`                        |
-| POST               | `/webhooks/context`            | Verify and durably enqueue a monitor event                   |
-| GET                | `/changes`                     | Filter by competitor, classification, and ISO `since`        |
-| GET                | `/battlecards`                 | Latest strategy per competitor                               |
-| POST               | `/chat`                        | `{ message, competitorId?, since? }`; query stored evidence  |
-| GET                | `/agent-runs/:id`              | Run status, result, and safe error                           |
-| GET                | `/events`                      | SSE; optional `runId` filter and `Last-Event-ID` resume      |
-| GET                | `/usage`                       | Total reported credits, unknown-credit calls, last 100 calls |
-| GET, POST          | `/alert-rules`                 | List or create change notification rules                     |
-| PATCH, DELETE      | `/alert-rules/:id`             | Update or delete a rule                                      |
-| GET                | `/notifications`               | In-app inbox, optionally `unreadOnly=true`                   |
-| GET                | `/notifications/unread-count`  | Unread count for the header badge                            |
-| POST               | `/notifications/:id/read`      | Mark one notification read                                   |
-| POST               | `/notifications/read-all`      | Mark all notifications read                                  |
-| GET, POST          | `/schedules`                   | List or upsert a page check cadence                          |
-| DELETE             | `/schedules/:id`               | Remove a check schedule                                      |
-| GET                | `/insights`                    | Aggregated changes, severity mix, top competitors             |
-| POST               | `/demo/simulate-change`        | `{ pageId?, content? }`; requires demo mode                  |
+| Method             | Path                                   | Behavior                                                       |
+| ------------------ | -------------------------------------- | -------------------------------------------------------------- |
+| GET                | `/health`                              | Process liveness                                               |
+| GET                | `/companies`                           | Discover company IDs                                           |
+| POST               | `/onboarding/start`                    | Queue onboarding from `{ websiteUrl }`                         |
+| GET, POST          | `/competitors`                         | List or create competitors                                     |
+| GET, PATCH, DELETE | `/competitors/:id`                     | Read, update, delete                                           |
+| GET, POST          | `/tracked-pages`                       | List or create tracked pages                                   |
+| GET, PATCH, DELETE | `/tracked-pages/:id`                   | Read, enable/disable, delete                                   |
+| GET                | `/tracked-pages/:id/snapshots`         | Immutable page history                                         |
+| POST               | `/changes/check-now`                   | Queue a fresh check with `{ pageId }`                          |
+| POST               | `/webhooks/context`                    | Verify and durably enqueue a monitor event                     |
+| GET                | `/changes`                             | Filter by competitor, classification, and ISO `since`          |
+| GET                | `/battlecards`                         | Latest strategy per competitor                                 |
+| POST               | `/chat`                                | `{ message, competitorId?, since? }`; query stored evidence    |
+| GET                | `/agent-runs/:id`                      | Run status, result, and safe error                             |
+| GET                | `/events`                              | SSE; optional `runId` filter and `Last-Event-ID` resume        |
+| GET                | `/usage`                               | Total reported credits, unknown-credit calls, last 100 calls   |
+| GET, POST          | `/alert-rules`                         | List or create change notification rules                       |
+| PATCH, DELETE      | `/alert-rules/:id`                     | Update or delete a rule                                        |
+| GET                | `/notifications`                       | In-app inbox, optionally `unreadOnly=true`                     |
+| GET                | `/notifications/unread-count`          | Unread count for the header badge                              |
+| POST               | `/notifications/:id/read`              | Mark one notification read                                     |
+| POST               | `/notifications/read-all`              | Mark all notifications read                                    |
+| GET, POST          | `/schedules`                           | List or upsert a page check cadence                            |
+| DELETE             | `/schedules/:id`                       | Remove a check schedule                                        |
+| GET                | `/insights`                            | Aggregated changes, severity mix, top competitors              |
+| GET                | `/shark-tank/summary`                  | Startup, deal, season, industry, and idea-tag counts           |
+| GET                | `/shark-tank/startups`                 | Filtered/paginated startups from the public dataset            |
+| GET                | `/shark-tank/startups/:id`             | One startup with terms, categories, and saved research         |
+| POST               | `/shark-tank/startups/:id/competitors` | Live sourced competitor discovery (cached 7 days)              |
+| POST               | `/shark-tank/startups/:id/scenario`    | `{ force? }`; sourced current status/valuation (cached 7 days) |
+| GET                | `/shark-tank/startups/:id/enrichment`  | Stored full public-source company profile                      |
+| POST               | `/shark-tank/startups/:id/enrich`      | `{ force? }`; research and persist one full profile            |
+| GET                | `/shark-tank/enrichment/status`        | Total, enriched, failed, and pending profile counts            |
+| POST               | `/shark-tank/enrichment/run`           | `{ limit?, force? }`; resumable batch profile enrichment       |
+| POST               | `/demo/simulate-change`                | `{ pageId?, content? }`; requires demo mode                    |
 
 `POST /onboarding/start` also accepts `discoverOnly: true`; use the returned run's suggestions with
 `POST /onboarding/confirm` (`{ runId, websiteUrls }`) to start tracking a selected subset.
@@ -219,38 +240,84 @@ schedule. Schedules are process-local to one API worker, matching the existing j
 mix, and the five most active competitors. The browser's CSV export serializes the loaded change list
 locally; no server-side export job or printer-friendly PDF is included.
 
+### Shark Tank India dataset
+
+The bundled [`backend/data/shark-tank-india.csv`](backend/data/shark-tank-india.csv) contains 702
+rows from the public [satya-thirumani/shark-tank-india](https://github.com/satya-thirumani/shark-tank-india)
+dataset. It is copied into PostgreSQL by `db:import-shark-tank`, which is safe to rerun and skips
+existing startup IDs. The imported funding details are the deal terms recorded for the televised
+pitch (ask, accepted offer, equity, debt, valuation, shark-by-shark split, and conditions). Later
+funding rounds are not part of the CSV; the enrichment pipeline below researches and stores them
+separately when available. Missing CSV fields remain `null` instead of being invented. The
+repository includes the dataset file, but the upstream project does not ship an explicit license
+file; check with the publisher before commercial reuse.
+
+Each row receives deterministic `ideaCategories` derived from its name and business description (for
+example `AI & Automation`, `Functional Foods`, `Marketplaces & Commerce`, or
+`HealthTech & Diagnostics`), with a broad industry tag as the final fallback. Every startup has at
+least one tag. Fresh imports tag new rows; `db:backfill-shark-tank` tags rows imported before the
+taxonomy existed, and startup also backfills untagged rows.
+
+`/shark-tank/startups` accepts `season`, `industry`, `ideaCategory`, `fundedOnly`, `search`, `limit`
+(1–100), and `offset`. Competitor discovery calls the configured LLM with live Context.dev search
+evidence. If both LLM providers are unavailable, it falls back to Context.dev's research answer with
+source URLs, then to unranked search results. Current-scenario research uses Context.dev's research
+answer first, then the LLM if that answer is unavailable, and finally a conservative summary built
+from live search evidence if both are unavailable. It records operating status, reported valuation,
+valuation date, latest funding, scale, and source links. No valuation is estimated: a missing public
+figure stays `null` and renders as "Not publicly reported". Both research results are persisted for
+seven days, and `{ "force": true }` refreshes a cached scenario. Research consumes paid Context.dev
+credits and may consume LLM tokens, so it runs on demand from the detail view rather than for all
+702 startups at once.
+
+Full company profiles are stored in the `SharkTankEnrichment` table and returned on the startup
+detail response. Each profile captures founders and roles, founding year, headquarters, company and
+business-model descriptions, products, operating status, reported valuation and date, latest
+funding, revenue or scale, employees, customers, milestones, funding rounds with investors, pitch
+summary, notes, and source URLs. The enrichment pipeline performs one live Context.dev search, asks
+Context.dev for structured JSON, falls back to LLM structured output, and finally stores a
+conservative profile built only from search evidence. It never infers founders, valuations, funding
+amounts, or investors: unreported fields stay `null`. Profiles are cached for seven days;
+`{ "force": true }` refreshes one or a batch of profiles. Batch runs process pending rows first,
+stop after five failed attempts per startup, and are resumable with
+`npm --prefix backend run db:enrich-shark-tank 10` (append `--force` to refresh). A 10-startup pilot
+has been stored; the remaining rows stay pending until a batch is explicitly run. Enrichment uses
+paid credits and should be run in bounded batches.
+
 ## Configuration
 
 Copy the project-level `.env.example` files; real `.env` files, local databases, generated clients,
 screenshots, logs, and dependency stores are ignored by Git.
 
-| Variable                                    | Purpose / default                                              |
-| ------------------------------------------- | -------------------------------------------------------------- |
+| Variable                                    | Purpose / default                                               |
+| ------------------------------------------- | --------------------------------------------------------------- |
 | `MOCK_CONTEXT`, `MOCK_LLM`, `DEMO_MODE`     | `true` locally, `false` in production; demo requires both mocks |
-| `LLM_PROVIDER`                              | `mistral` or `nvidia`; default `mistral`                       |
-| `MISTRAL_MODEL`, `NVIDIA_MODEL`             | Provider model identifiers, configurable independently         |
-| `MISTRAL_API_KEY`, `NVIDIA_API_KEY`         | Both required with `MOCK_LLM=false` to support failover        |
-| `LLM_MAX_ATTEMPTS`, `LLM_RETRY_BASE_MS`     | 3 attempts per provider; 250 ms exponential base               |
-| `LLM_TIMEOUT_MS`                            | 30,000 ms per model invocation                                 |
-| `NVIDIA_BASE_URL`                           | `https://integrate.api.nvidia.com/v1`                          |
-| `CONTEXT_DEV_API_KEY`                       | Official SDK key; required with `MOCK_CONTEXT=false`           |
-| `CONTEXT_WEBHOOK_URL`                       | HTTPS callback base for live monitor creation                  |
-| `CONTEXT_WEBHOOK_SECRET`                    | Optional signing secret for externally provisioned monitors    |
-| `SCRAPE_CACHE_TTL_MS`                       | 300,000 ms; manual and webhook checks bypass cache             |
-| `API_PUBLIC_URL`                            | `http://localhost:4000`; public screenshot/callback base       |
-| `SLACK_WEBHOOK_URL`                         | Optional Slack incoming webhook; unset means skip notification |
-| `DATABASE_URL`                              | PostgreSQL URL, e.g. Neon with `sslmode=require`               |
-| `LIVE_DATABASE_URL`                         | Optional separate PostgreSQL database for `verify:context`     |
-| `HOST`, `PORT`, `CORS_ORIGINS`, `LOG_LEVEL` | API listener, exact CORS origins, Pino level                   |
-| `NEXT_PUBLIC_API_URL`                       | Web-only public API base, inlined at build time                |
+| `LLM_PROVIDER`                              | `mistral` or `nvidia`; default `mistral`                        |
+| `MISTRAL_MODEL`, `NVIDIA_MODEL`             | Provider model identifiers, configurable independently          |
+| `MISTRAL_API_KEY`, `NVIDIA_API_KEY`         | Both required with `MOCK_LLM=false` to support failover         |
+| `LLM_MAX_ATTEMPTS`, `LLM_RETRY_BASE_MS`     | 3 attempts per provider; 250 ms exponential base                |
+| `LLM_TIMEOUT_MS`                            | 30,000 ms per model invocation                                  |
+| `NVIDIA_BASE_URL`                           | `https://integrate.api.nvidia.com/v1`                           |
+| `CONTEXT_DEV_API_KEY`                       | Official SDK key; required with `MOCK_CONTEXT=false`            |
+| `CONTEXT_WEBHOOK_URL`                       | HTTPS callback base for live monitor creation                   |
+| `CONTEXT_WEBHOOK_SECRET`                    | Optional signing secret for externally provisioned monitors     |
+| `SCRAPE_CACHE_TTL_MS`                       | 300,000 ms; manual and webhook checks bypass cache              |
+| `API_PUBLIC_URL`                            | `http://localhost:4000`; public screenshot/callback base        |
+| `SLACK_WEBHOOK_URL`                         | Optional Slack incoming webhook; unset means skip notification  |
+| `DATABASE_URL`                              | PostgreSQL URL, e.g. Neon with `sslmode=require`                |
+| `LIVE_DATABASE_URL`                         | Optional separate PostgreSQL database for `verify:context`      |
+| `HOST`, `PORT`, `CORS_ORIGINS`, `LOG_LEVEL` | API listener, exact CORS origins, Pino level                    |
+| `NEXT_PUBLIC_API_URL`                       | Web-only public API base, inlined at build time                 |
 
 For live operation, set `NODE_ENV=production` (which forces all three flags to `false` and rejects
 explicit mock/demo overrides), then configure credentials. In development set `DEMO_MODE=false` and
 disable the relevant mocks.
 Keep `MOCK_LLM=true` if only Context.dev credentials are available: web data is live, while
 classification and strategy remain deterministic demo reasoning. With `MOCK_LLM=false`, both
-Mistral and NVIDIA keys are required for provider failover. Set `DATABASE_URL` to a separate
-PostgreSQL database to keep real observations apart from fixture history, then run
+Mistral and NVIDIA keys are required for provider failover; provider HTTP failures are retried and
+the alternate provider is attempted. Shark Tank competitor discovery additionally falls back to
+Context.dev research when both LLM providers fail. Set `DATABASE_URL` to a separate PostgreSQL
+database to keep real observations apart from fixture history, then run
 `npm --prefix backend run db:migrate` and restart.
 Live monitors are created during onboarding only when a callback URL is configured, or explicitly
 with `createMonitor: true` when adding a page. Page IDs are appended to callbacks so per-monitor
@@ -311,6 +378,10 @@ Backend scripts (`npm --prefix backend run <script>`):
 | `db:setup`                  | Generate the client and apply migrations (run explicitly) |
 | `db:generate`, `db:migrate` | Client and committed migrations                           |
 | `db:seed`                   | Idempotent demo seed                                      |
+| `db:import-shark-tank`      | Upsert the bundled 702-row public CSV                     |
+| `db:backfill-shark-tank`    | Tag already-imported startups with idea categories        |
+| `db:enrich-shark-tank`      | Research and persist full profiles in bounded batches     |
+| `db:clear-demo`             | Remove the synthetic demo workspace and related rows      |
 | `smoke`                     | HTTP and live SSE smoke test against the running mock API |
 | `verify:context`            | Bounded live Context.dev capture                          |
 | `lint`, `lint:fix`          | ESLint over the backend                                   |
@@ -318,23 +389,23 @@ Backend scripts (`npm --prefix backend run <script>`):
 
 Frontend scripts (`npm --prefix frontend run <script>`):
 
-| Command              | Purpose                                      |
-| -------------------- | -------------------------------------------- |
-| `dev`                | Next.js dev server on port 3000              |
-| `build`, `start`     | Production build and server                  |
-| `typecheck`          | `next typegen` plus strict TypeScript checks |
-| `test`, `test:watch` | Vitest component and unit tests              |
-| `smoke`              | Playwright browser workflow smoke test       |
-| `lint`, `lint:fix`   | ESLint with Next.js rules over the frontend  |
-| `format`, `format:check` | Prettier write/check for the frontend    |
+| Command                  | Purpose                                      |
+| ------------------------ | -------------------------------------------- |
+| `dev`                    | Next.js dev server on port 3000              |
+| `build`, `start`         | Production build and server                  |
+| `typecheck`              | `next typegen` plus strict TypeScript checks |
+| `test`, `test:watch`     | Vitest component and unit tests              |
+| `smoke`                  | Playwright browser workflow smoke test       |
+| `lint`, `lint:fix`       | ESLint with Next.js rules over the frontend  |
+| `format`, `format:check` | Prettier write/check for the frontend        |
 
 `backend/src/{routes,controllers,services,repositories,integrations,agents,llm,config,middleware,utils,types}`
 contains the layered backend; Prisma schema, migration, and seed entry point live in
 `backend/prisma`. `frontend/src/app` contains thin routes;
-`src/components/{layout,competitors,changes,agent-feed,chat,ui}` contains feature components and
-shadcn/ui primitives. `src/hooks` owns query, SSE, chat, and onboarding state. `src/lib` owns the
-schema-validating API client and view transformations. The company selector persists only a local
-company ID, never credentials. Lists currently display up to 100 records.
+`src/components/{layout,competitors,changes,agent-feed,chat,shark-tank,ui}` contains feature
+components and shadcn/ui primitives. `src/hooks` owns query, SSE, chat, onboarding, and Shark Tank
+state. `src/lib` owns the schema-validating API client and view transformations. The company selector
+persists only a local company ID, never credentials. Lists currently display up to 100 records.
 
 For production, run `npm --prefix frontend run build` and `npm --prefix backend run build`, apply
 `npm --prefix backend run db:migrate`, then start each project with `npm --prefix backend run start`

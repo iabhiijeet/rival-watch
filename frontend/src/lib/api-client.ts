@@ -1,4 +1,4 @@
-import type { AlertRuleUpdate } from '@rivalwatch/shared';
+import type { AlertRuleUpdate, SharkTankQuery } from '@rivalwatch/shared';
 import {
   agentRunResponseSchema,
   alertRuleCreateSchema,
@@ -21,6 +21,11 @@ import {
   onboardingRequestSchema,
   schedulesResponseSchema,
   scheduleUpsertSchema,
+  sharkTankCompetitorsResponseSchema,
+  sharkTankListResponseSchema,
+  sharkTankScenarioResponseSchema,
+  sharkTankStartupResponseSchema,
+  sharkTankSummaryResponseSchema,
   snapshotsResponseSchema,
   trackedPagesResponseSchema,
   unreadCountResponseSchema,
@@ -47,11 +52,12 @@ export async function apiRequest<T>(
   path: string,
   schema: z.ZodType<T>,
   options: RequestInit = {},
+  timeoutMs = 5_000,
 ): Promise<T> {
   const url = `${env.NEXT_PUBLIC_API_URL.replace(/\/$/, '')}/${path.replace(/^\/+/, '')}`;
   const headers = new Headers(options.headers);
   headers.set('Accept', 'application/json');
-  const timeout = AbortSignal.timeout(5_000);
+  const timeout = AbortSignal.timeout(timeoutMs);
   const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
 
   let response: Response;
@@ -228,6 +234,37 @@ export const apiClient = {
     apiRequest(`/insights${query({ companyId, days })}`, insightsResponseSchema).then(
       (r) => r.data,
     ),
+  sharkTankSummary: () =>
+    apiRequest('/shark-tank/summary', sharkTankSummaryResponseSchema).then((r) => r.data),
+  sharkTankStartups: (input: SharkTankQuery) =>
+    apiRequest(
+      `/shark-tank/startups${query({
+        season: input.season,
+        industry: input.industry,
+        ideaCategory: input.ideaCategory,
+        fundedOnly: input.fundedOnly,
+        search: input.search,
+        limit: input.limit,
+        offset: input.offset,
+      })}`,
+      sharkTankListResponseSchema,
+    ),
+  sharkTankStartup: (id: string) =>
+    apiRequest(`/shark-tank/startups/${id}`, sharkTankStartupResponseSchema).then((r) => r.data),
+  discoverSharkTankCompetitors: (id: string) =>
+    apiRequest(
+      `/shark-tank/startups/${id}/competitors`,
+      sharkTankCompetitorsResponseSchema,
+      json({}),
+      180_000,
+    ).then((r) => r.data),
+  researchSharkTankScenario: (id: string, force = false) =>
+    apiRequest(
+      `/shark-tank/startups/${id}/scenario`,
+      sharkTankScenarioResponseSchema,
+      json({ force }),
+      180_000,
+    ).then((r) => r.data),
 };
 
 export async function streamChat(

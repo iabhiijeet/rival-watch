@@ -6,6 +6,7 @@ import { createCompetitorController } from '../controllers/competitor-controller
 import { createInsightsController } from '../controllers/insights-controller.js';
 import { createIntelligenceController } from '../controllers/intelligence-controller.js';
 import { createSchedulesController } from '../controllers/schedules-controller.js';
+import { createSharkTankController } from '../controllers/shark-tank-controller.js';
 import { createTrackedPageController } from '../controllers/tracked-page-controller.js';
 
 export function createIntelligenceRouter(runtime: Runtime, demoEnabled: boolean) {
@@ -16,6 +17,7 @@ export function createIntelligenceRouter(runtime: Runtime, demoEnabled: boolean)
   const alerts = createAlertsController(runtime);
   const schedules = createSchedulesController(runtime);
   const insights = createInsightsController(runtime);
+  const sharkTank = createSharkTankController(runtime);
   router.get('/companies', ...competitors.companies);
   router.post('/onboarding/start', ...intelligence.onboarding);
   router.post('/onboarding/confirm', ...intelligence.confirmOnboarding);
@@ -49,6 +51,15 @@ export function createIntelligenceRouter(runtime: Runtime, demoEnabled: boolean)
   router.post('/schedules', ...schedules.upsert);
   router.delete('/schedules/:id', ...schedules.remove);
   router.get('/insights', ...insights.get);
+  router.get('/shark-tank/summary', ...sharkTank.summary);
+  router.get('/shark-tank/startups', ...sharkTank.list);
+  router.get('/shark-tank/startups/:id', ...sharkTank.get);
+  router.post('/shark-tank/startups/:id/competitors', ...sharkTank.discoverCompetitors);
+  router.post('/shark-tank/startups/:id/scenario', ...sharkTank.researchScenario);
+  router.get('/shark-tank/startups/:id/enrichment', ...sharkTank.getEnrichment);
+  router.post('/shark-tank/startups/:id/enrich', ...sharkTank.enrich);
+  router.get('/shark-tank/enrichment/status', ...sharkTank.enrichmentStatus);
+  router.post('/shark-tank/enrichment/run', ...sharkTank.enrichBatch);
   router.post('/demo/simulate-change', ...intelligence.demo);
   router.post('/demo/seed-history', ...intelligence.seedDemo);
   return router;

@@ -57,22 +57,20 @@ export class ScheduleRepository {
     );
   }
 
-  /** Atomically advance one due schedule so two workers cannot enqueue the same run. */
+  /** Claim one due schedule with a conditional write; no interactive transaction needed. */
   async claimDue(now: Date): Promise<ClaimedSchedule | null> {
-    return this.db.$transaction(async (tx) => {
-      const due = await tx.checkSchedule.findFirst({
-        where: { enabled: true, nextRunAt: { lte: now } },
-        orderBy: { nextRunAt: 'asc' },
-        select: { id: true, pageId: true, intervalMinutes: true },
-      });
-      if (!due) return null;
-      const advanced = nextRunAt(now, due.intervalMinutes);
-      const claimed = await tx.checkSchedule.updateMany({
-        where: { id: due.id, enabled: true, nextRunAt: { lte: now } },
-        data: { nextRunAt: advanced, lastRunAt: now },
-      });
-      return claimed.count === 1 ? { ...due, nextRunAt: advanced } : null;
+    const due = await this.db.checkSchedule.findFirst({
+      where: { enabled: true, nextRunAt: { lte: now } },
+      orderBy: { nextRunAt: 'asc' },
+      select: { id: true, pageId: true, intervalMinutes: true, nextRunAt: true },
     });
+    if (!due) return null;
+    const advanced = nextRunAt(now, due.intervalMinutes);
+    const claimed = await this.db.checkSchedule.updateMany({
+      where: { id: due.id, enabled: true, nextRunAt: due.nextRunAt },
+      data: { nextRunAt: advanced, lastRunAt: now },
+    });
+    return claimed.count === 1 ? { ...due, nextRunAt: advanced } : null;
   }
 
   async setEnabled(id: string, enabled: boolean) {

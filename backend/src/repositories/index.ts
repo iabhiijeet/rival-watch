@@ -10,6 +10,7 @@ import { InsightRepository } from './insight-repository.js';
 import { NotificationRepository } from './notification-repository.js';
 import { ScheduleRepository } from './schedule-repository.js';
 import { ScrapeCacheRepository } from './scrape-cache-repository.js';
+import { SharkTankRepository } from './shark-tank-repository.js';
 import { SnapshotRepository } from './snapshot-repository.js';
 import { TrackedPageRepository } from './tracked-page-repository.js';
 import { UsageRepository } from './usage-repository.js';
@@ -30,6 +31,7 @@ export function createRepositories(db: PrismaClient) {
     notifications: new NotificationRepository(db),
     schedules: new ScheduleRepository(db),
     insights: new InsightRepository(db),
+    sharkTank: new SharkTankRepository(db),
   };
 }
 export type Repositories = ReturnType<typeof createRepositories>;

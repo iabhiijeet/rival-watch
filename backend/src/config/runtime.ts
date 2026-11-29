@@ -10,6 +10,10 @@ import { LlmService } from '../llm/llm-service.js';
 import { seedDemo } from '../repositories/demo-seed.js';
 import { createRepositories } from '../repositories/index.js';
 import { toJson } from '../repositories/serialize.js';
+import {
+  backfillSharkTankIdeaCategories,
+  importSharkTankStartups,
+} from '../repositories/shark-tank-import.js';
 import { AlertService } from '../services/alert-service.js';
 import { ClassificationService } from '../services/classification-service.js';
 import { AgentEventBus } from '../services/event-bus.js';
@@ -19,6 +23,8 @@ import { IntelligenceService } from '../services/intelligence-service.js';
 import { JobService } from '../services/job-service.js';
 import { MonitoringService } from '../services/monitoring-service.js';
 import { ScheduleService } from '../services/schedule-service.js';
+import { SharkTankEnrichmentService } from '../services/shark-tank-enrichment-service.js';
+import { SharkTankService } from '../services/shark-tank-service.js';
 import { WebhookService } from '../services/webhook-service.js';
 import { AppError } from '../utils/app-error.js';
 import { createDatabase } from './database.js';
@@ -68,6 +74,20 @@ export function createRuntime(config: ApiConfig) {
   const jobs = new JobService(repositories.runs, events);
   const schedules = new ScheduleService(repositories, jobs);
   const insights = new InsightService(repositories);
+  const sharkTank = new SharkTankService(
+    repositories.sharkTank,
+    repositories.runs,
+    context,
+    llm,
+    events,
+  );
+  const sharkTankEnrichment = new SharkTankEnrichmentService(
+    repositories.sharkTank,
+    repositories.runs,
+    context,
+    llm,
+    events,
+  );
   const intelligence = new IntelligenceService(repositories, jobs, chat, monitoring, events);
   const webhooks = new WebhookService(config, repositories.pages, jobs);
   const streams = new EventStreamService(events, repositories.events);
@@ -135,11 +155,18 @@ export function createRuntime(config: ApiConfig) {
     alerts,
     schedules,
     insights,
+    sharkTank,
+    sharkTankEnrichment,
     webhooks,
     streams,
     seedDemo: () => seedDemo(db, config.API_PUBLIC_URL),
     async start() {
       await db.$connect();
+      // Prisma's pg adapter can fail to start its first transaction on a cold pool
+      // connection. A trivial query warms it before the scheduler or requests use one.
+      await db.$queryRaw`select 1`;
+      await importSharkTankStartups(db);
+      await backfillSharkTankIdeaCategories(db);
       if (config.DEMO_MODE) await seedDemo(db, config.API_PUBLIC_URL);
       await repositories.cache.prune();
       await jobs.start();

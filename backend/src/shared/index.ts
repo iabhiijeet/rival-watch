@@ -12,5 +12,6 @@ export * from './insights.js';
 export * from './requests.js';
 export * from './responses.js';
 export * from './schedules.js';
+export * from './shark-tank.js';
 export * from './snapshot.js';
 export * from './tracked-page.js';

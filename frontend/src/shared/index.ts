@@ -12,5 +12,6 @@ export * from './insights';
 export * from './requests';
 export * from './responses';
 export * from './schedules';
+export * from './shark-tank';
 export * from './snapshot';
 export * from './tracked-page';

@@ -31,8 +31,10 @@ export function createApp(config: ApiConfig = env, runtime: Runtime = createRunt
         req: (req) => ({ id: req.id, method: req.method }),
         res: (res) => ({ statusCode: res.statusCode }),
       },
+      // The dashboard polls several endpoints every 15s. Keep successful requests
+      // out of the info stream so startup and failures stay readable.
       customLogLevel: (_req, res, error) =>
-        error || res.statusCode >= 500 ? 'error' : res.statusCode >= 400 ? 'warn' : 'info',
+        error || res.statusCode >= 500 ? 'error' : res.statusCode >= 400 ? 'warn' : 'debug',
     }),
   );
   app.use(helmet());

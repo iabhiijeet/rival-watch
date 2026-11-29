@@ -10,7 +10,9 @@ export class UsageRepository {
   }
 
   async summary() {
-    const [totals, unknownCreditCalls, entries] = await this.db.$transaction([
+    // These reads are independent; a transaction would only add a cold-connection
+    // failure mode without making the snapshot meaningfully more consistent.
+    const [totals, unknownCreditCalls, entries] = await Promise.all([
       this.db.usageLog.aggregate({ _count: { id: true }, _sum: { creditsUsed: true } }),
       this.db.usageLog.count({ where: { creditsUsed: null } }),
       this.db.usageLog.findMany({ orderBy: { createdAt: 'desc' }, take: 100 }),

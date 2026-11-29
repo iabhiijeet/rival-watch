@@ -11,6 +11,7 @@ export class AgentRunRepository {
   }
 
   async create(input: {
+    id?: string;
     kind: string;
     input: JsonValue;
     pageId?: string;

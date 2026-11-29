@@ -10,6 +10,7 @@ import {
   Shield,
   Sun,
   Swords,
+  Trophy,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -27,6 +28,7 @@ const navigation = [
   { href: '/changes', label: 'Changes', icon: Activity },
   { href: '/alerts', label: 'Alerts', icon: Bell },
   { href: '/insights', label: 'Insights', icon: BarChart3 },
+  { href: '/shark-tank', label: 'Shark Tank', icon: Trophy },
   { href: '/battlecards', label: 'Battlecards', icon: Swords },
   { href: '/agents', label: 'Agent feed', icon: Bot },
 ];

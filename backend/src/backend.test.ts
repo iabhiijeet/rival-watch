@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 
 import { parse } from 'dotenv';
 import { Client } from 'pg';
@@ -35,16 +35,22 @@ describeWithDatabase('mock backend workflows', { timeout: 60_000 }, () => {
   let runtime: Runtime;
   let app: ReturnType<typeof createApp>;
   beforeAll(async () => {
-    const migration = await readFile(
-      new URL('../prisma/migrations/20261019000000_init/migration.sql', import.meta.url),
-      'utf8',
+    const migrationsDir = new URL('../prisma/migrations/', import.meta.url);
+    const migrationNames = (await readdir(migrationsDir, { withFileTypes: true }))
+      .filter((entry) => entry.isDirectory() && /^\d/.test(entry.name))
+      .map((entry) => entry.name)
+      .sort();
+    const migrations = await Promise.all(
+      migrationNames.map((name) =>
+        readFile(new URL(`${name}/migration.sql`, migrationsDir), 'utf8'),
+      ),
     );
     const client = new Client({ connectionString: testDatabaseUrl });
     await client.connect();
     try {
       await client.query('DROP SCHEMA IF EXISTS public CASCADE');
       await client.query('CREATE SCHEMA public');
-      await client.query(migration);
+      for (const migration of migrations) await client.query(migration);
     } finally {
       await client.end();
     }

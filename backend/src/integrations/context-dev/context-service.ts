@@ -17,6 +17,16 @@ import {
   scrapeResultSchema,
 } from './types.js';
 
+const MAX_CALL_ATTEMPTS = 4;
+
+function delay(ms: number) {
+  return new Promise<void>((resolve) => setTimeout(resolve, ms));
+}
+
+function retryableStatus(status: number | undefined) {
+  return status === 429 || (status !== undefined && status >= 500);
+}
+
 function transportErrorCode(value: unknown): string | undefined {
   let current = value;
   for (let depth = 0; depth < 4 && current && typeof current === 'object'; depth += 1) {
@@ -55,10 +65,20 @@ export class ContextService {
         mocked: this.config.MOCK_CONTEXT,
       });
     const start = Date.now();
-    let result: GatewayResponse<T>;
-    try {
-      result = await work();
-    } catch (error) {
+    let result: GatewayResponse<T> | null = null;
+    let lastError: unknown;
+    for (let attempt = 1; attempt <= MAX_CALL_ATTEMPTS; attempt += 1) {
+      try {
+        result = await work();
+        break;
+      } catch (error) {
+        lastError = error;
+        const status = errorStatus(error);
+        if (!retryableStatus(status) || attempt === MAX_CALL_ATTEMPTS) break;
+        await delay(1000 * 4 ** (attempt - 1));
+      }
+    }
+    if (!result) {
       await this.repositories.usage.append({
         operation,
         creditsUsed: null,
@@ -67,10 +87,10 @@ export class ContextService {
         success: false,
         durationMs: Date.now() - start,
       });
-      const status = errorStatus(error);
-      const transport = transportErrorCode(error);
+      const status = errorStatus(lastError);
+      const transport = transportErrorCode(lastError);
       logger.warn(
-        { operation, runId: context?.runId, status, transport },
+        { operation, runId: context?.runId, status, transport, attempts: MAX_CALL_ATTEMPTS },
         'Context.dev operation failed',
       );
       throw new AppError(

@@ -1,0 +1,66 @@
+import { z } from 'zod';
+
+import type { Runtime } from '../config/runtime.js';
+import {
+  sharkTankEnrichmentBatchRequestSchema,
+  sharkTankEnrichmentRequestSchema,
+  sharkTankIdParamsSchema,
+  sharkTankQuerySchema,
+  sharkTankScenarioRequestSchema,
+} from '../shared/index.js';
+import { validatedController } from './validated-controller.js';
+
+export function createSharkTankController(runtime: Runtime) {
+  const service = runtime.sharkTank;
+  return {
+    list: validatedController(
+      z.object({ query: sharkTankQuerySchema }),
+      async ({ query }, _req, res) => {
+        const { data, total } = await service.list(query);
+        res.json({ data, meta: { total, limit: query.limit, offset: query.offset } });
+      },
+    ),
+    summary: validatedController(z.object({}), async (_input, _req, res) => {
+      res.json({ data: await service.summary() });
+    }),
+    get: validatedController(
+      z.object({ params: sharkTankIdParamsSchema }),
+      async ({ params }, _req, res) => {
+        res.json({ data: await service.get(params.id) });
+      },
+    ),
+    discoverCompetitors: validatedController(
+      z.object({ params: sharkTankIdParamsSchema }),
+      async ({ params }, _req, res) => {
+        res.json({ data: await service.discoverCompetitors(params.id) });
+      },
+    ),
+    researchScenario: validatedController(
+      z.object({ params: sharkTankIdParamsSchema, body: sharkTankScenarioRequestSchema }),
+      async ({ params, body }, _req, res) => {
+        res.json({ data: await service.researchScenario(params.id, body.force) });
+      },
+    ),
+    getEnrichment: validatedController(
+      z.object({ params: sharkTankIdParamsSchema }),
+      async ({ params }, _req, res) => {
+        res.json({ data: await runtime.sharkTankEnrichment.getEnrichment(params.id) });
+      },
+    ),
+    enrich: validatedController(
+      z.object({ params: sharkTankIdParamsSchema, body: sharkTankEnrichmentRequestSchema }),
+      async ({ params, body }, _req, res) => {
+        res.json({ data: await runtime.sharkTankEnrichment.enrichStartup(params.id, body.force) });
+      },
+    ),
+    enrichBatch: validatedController(
+      z.object({ body: sharkTankEnrichmentBatchRequestSchema }),
+      async ({ body }, _req, res) => {
+        res.json({ data: await runtime.sharkTankEnrichment.runBatch(body) });
+      },
+    ),
+    enrichmentStatus: validatedController(z.object({}), async (_input, _req, res) => {
+      res.json({ data: await runtime.sharkTankEnrichment.enrichmentStatus() });
+    }),
+  };
+}

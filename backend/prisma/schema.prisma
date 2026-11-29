@@ -216,3 +216,79 @@ model CheckSchedule {
 
   @@index([enabled, nextRunAt])
 }
+
+/// Public Shark Tank India pitch and deal record, imported from a sourced CSV.
+model SharkTankStartup {
+  id                    String    @id @default(uuid())
+  startupName           String
+  season                Int
+  episodeNumber         Int?
+  pitchNumber           Int?
+  seasonStart           DateTime?
+  seasonEnd             DateTime?
+  originalAirDate       DateTime?
+  episodeTitle          String?
+  anchor                String?
+  industry              String?
+  ideaCategories        String[]  @default([])
+  businessDescription   String?
+  companyWebsite        String?
+  startedIn             Int?
+  foundersCity          String?
+  foundersState         String?
+  yearlyRevenueLakhs    Float?
+  monthlySalesLakhs     Float?
+  grossMargin           Float?
+  netMargin             Float?
+  ebitda                Float?
+  cashBurn              String?
+  skus                  Int?
+  hasPatents            Boolean?
+  bootstrapped          Boolean?
+  originalAskLakhs      Float?
+  askEquity             Float?
+  requestedValuation    Float?
+  receivedOffer         Boolean?
+  acceptedOffer         Boolean?
+  dealAmountLakhs       Float?
+  dealEquity            Float?
+  dealDebtLakhs         Float?
+  debtInterest          Float?
+  dealValuation         Float?
+  sharks                Json?
+  dealConditions        Boolean?
+  royaltyDeal           Boolean?
+  advisoryEquity        Float?
+  guestInvestorName     String?
+  allGuestNames         String?
+  discoveredCompetitors Json?
+  competitorsGeneratedAt DateTime?
+  currentScenario       Json?
+  currentScenarioGeneratedAt DateTime?
+  enrichment            SharkTankEnrichment?
+  enrichmentAttempts    Int       @default(0)
+  enrichmentLastError   String?
+  sourceUrl             String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@unique([season, pitchNumber])
+  @@index([startupName])
+  @@index([industry])
+  @@index([season])
+  @@index([acceptedOffer])
+}
+
+model SharkTankEnrichment {
+  id          String           @id @default(uuid())
+  startupId   String           @unique
+  startup     SharkTankStartup @relation(fields: [startupId], references: [id], onDelete: Cascade)
+  profile     Json
+  rawAnswer   String?
+  evidence    Json?
+  generatedAt DateTime
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@index([generatedAt])
+}
