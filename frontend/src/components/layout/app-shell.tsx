@@ -2,6 +2,8 @@
 import {
   Activity,
   ArrowUpRight,
+  BarChart3,
+  Bell,
   Bot,
   LayoutDashboard,
   Moon,
@@ -17,19 +19,24 @@ import { DemoControls } from '@/components/layout/demo-controls';
 import { useTrace } from '@/components/layout/providers';
 import { useWorkspace } from '@/components/layout/workspace-provider';
 import { Button } from '@/components/ui/button';
+import { useUnreadCount } from '@/hooks/use-alerts';
 import { cn } from '@/lib/utils';
 
 const navigation = [
   { href: '/', label: 'Overview', icon: LayoutDashboard },
   { href: '/changes', label: 'Changes', icon: Activity },
+  { href: '/alerts', label: 'Alerts', icon: Bell },
+  { href: '/insights', label: 'Insights', icon: BarChart3 },
   { href: '/battlecards', label: 'Battlecards', icon: Swords },
   { href: '/agents', label: 'Agent feed', icon: Bot },
 ];
+const isActive = (href: string, path: string) => path === href || path.startsWith(`${href}/`);
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [dark, setDark] = useState(false);
   const { connection } = useTrace();
   const workspace = useWorkspace();
+  const unread = useUnreadCount();
   const toggleTheme = () => {
     const next = !dark;
     setDark(next);
@@ -61,10 +68,10 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Link
               key={href}
               href={href}
-              aria-current={pathname === href ? 'page' : undefined}
+              aria-current={isActive(href, pathname) ? 'page' : undefined}
               className={cn(
                 'flex items-center gap-3 rounded-lg px-3 py-3 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground',
-                pathname === href && 'bg-primary/10 font-medium text-primary',
+                isActive(href, pathname) && 'bg-primary/10 font-medium text-primary',
               )}
             >
               <Icon aria-hidden="true" className="size-4" />
@@ -124,6 +131,21 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Button
                 variant="ghost"
                 size="icon"
+                asChild
+                aria-label={`Alerts, ${unread.data ?? 0} unread`}
+              >
+                <Link href="/alerts" className="relative">
+                  <Bell />
+                  {(unread.data ?? 0) > 0 && (
+                    <span className="absolute -top-1 -right-1 grid min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground">
+                      {unread.data}
+                    </span>
+                  )}
+                </Link>
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
                 aria-label="Toggle dark mode"
                 onClick={toggleTheme}
               >
@@ -145,10 +167,10 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Link
                 key={href}
                 href={href}
-                aria-current={pathname === href ? 'page' : undefined}
+                aria-current={isActive(href, pathname) ? 'page' : undefined}
                 className={cn(
                   'shrink-0 px-3 py-3 text-xs',
-                  pathname === href ? 'font-semibold text-primary' : 'text-muted-foreground',
+                  isActive(href, pathname) ? 'font-semibold text-primary' : 'text-muted-foreground',
                 )}
               >
                 {label}

@@ -3,9 +3,10 @@
 An autonomous competitor-intelligence workspace split into two independent projects:
 
 - `frontend/` — the Next.js App Router web app (onboarding, company-scoped dashboard, change
-  diffs, battlecards, streaming chat, demo controls).
+  diffs, battlecards, streaming chat, alerts, insights with CSV export, scheduling, demo controls).
 - `backend/` — the API server (Prisma/PostgreSQL persistence, Context.dev integration, typed
-  LangGraph workflows, model failover, history chat, live event traces, credit-free demo mode).
+  LangGraph workflows, model failover, history chat, live event traces, alert rules, automatic check
+  schedules, insight aggregation, credit-free demo mode).
 
 Each project is a standalone npm package with its own `package.json`, lockfile, `node_modules`,
 TypeScript config, and test runner. They no longer share an npm workspace. The browser-safe Zod
@@ -36,12 +37,15 @@ npm --prefix frontend run dev
 ```
 
 The defaults enable `MOCK_CONTEXT=true`, `MOCK_LLM=true`, and `DEMO_MODE=true`. Run
-`npm --prefix backend run db:setup` (or `db:migrate`) explicitly after changing the schema; starting
-the API no longer generates or applies migrations. Restricted Windows profiles that cannot answer
-`os.userInfo()` use an explicit `tsc` + Node watch fallback. On first startup, demo mode atomically
+`npm --prefix backend run db:generate` after installing or changing `schema.prisma` (the generated
+client is git-ignored), and `npm --prefix backend run db:setup` (or `db:migrate`) explicitly after
+changing the schema. `npm run dev` no longer generates the client or applies migrations; `build`,
+`typecheck`, and `test` still generate it so those checks work from a clean install. Restricted
+Windows profiles that cannot answer `os.userInfo()` use an explicit `tsc` + Node watch fallback. On first startup, demo mode atomically
 seeds four competitors, their pricing/changelog/careers pages, four days of snapshots, changes, and
-battlecards. Existing demo history is preserved, so subsequent starts skip the transaction. No
-provider keys are needed.
+battlecards, plus a default alert rule and a daily check schedule per page. Existing demo history is
+preserved, so subsequent starts skip the transaction. No provider keys are needed. Production always
+defaults the three flags to `false` and refuses to start with mock or demo flags enabled.
 
 - Web: <http://localhost:3000>
 - API: <http://localhost:4000/health>
@@ -65,6 +69,12 @@ at both boundaries.
    a 15-second refresh also catches updates when SSE is reconnecting.
 6. Ask a question in the dashboard chat panel. `POST /chat` streams SSE frames when requested by the
    client; its JSON response remains available to existing API callers.
+7. Open **Alerts** to add rules (severity, competitor, optional keyword), read the in-app inbox, and
+   mark alerts read. The unread badge in the header updates via the shared query cache.
+8. Open **Insights** for change volume, severity mix, and the most active competitors; use **Export
+   CSV** to download the currently loaded change history.
+9. On a competitor's tracked-page list, set **Auto-check** to hourly, 6-hourly, 12-hourly, daily, or
+   off. The backend scheduler enqueues real analysis runs for due pages.
 
 **Seed demo history** is idempotent and preserves existing data. To see that history, select
 **RivalWatch Demo** in the company selector. The theme button toggles dark mode. Every data view
@@ -139,11 +149,14 @@ changes a stored mock page, then invokes the same analysis graph used by manual 
 flowchart LR
   URL[Company URL] --> Onboard[Brand → discover competitors → map and capture]
   Onboard --> DB[(PostgreSQL)]
-  Trigger[Manual check / webhook / demo] --> Analyze[Fetch → diff → classify]
+  Trigger[Manual check / webhook / demo / scheduler] --> Analyze[Fetch → diff → classify]
   Analyze -->|significant| Strategy[Research → strategize → notify]
   Analyze -->|noise or minor| Record[Record]
   Strategy --> DB
   Record --> DB
+  DB --> Alerts[Alert rules → in-app notifications]
+  Alerts --> DB
+  DB --> Insights[Insights and CSV export]
   DB --> Chat[History chat]
   Onboard & Analyze & Strategy & Record & Chat --> Events[Persisted events → SSE]
 ```
@@ -168,6 +181,15 @@ flowchart LR
 | GET                | `/agent-runs/:id`              | Run status, result, and safe error                           |
 | GET                | `/events`                      | SSE; optional `runId` filter and `Last-Event-ID` resume      |
 | GET                | `/usage`                       | Total reported credits, unknown-credit calls, last 100 calls |
+| GET, POST          | `/alert-rules`                 | List or create change notification rules                     |
+| PATCH, DELETE      | `/alert-rules/:id`             | Update or delete a rule                                      |
+| GET                | `/notifications`               | In-app inbox, optionally `unreadOnly=true`                   |
+| GET                | `/notifications/unread-count`  | Unread count for the header badge                            |
+| POST               | `/notifications/:id/read`      | Mark one notification read                                   |
+| POST               | `/notifications/read-all`      | Mark all notifications read                                  |
+| GET, POST          | `/schedules`                   | List or upsert a page check cadence                          |
+| DELETE             | `/schedules/:id`               | Remove a check schedule                                      |
+| GET                | `/insights`                    | Aggregated changes, severity mix, top competitors             |
 | POST               | `/demo/simulate-change`        | `{ pageId?, content? }`; requires demo mode                  |
 
 `POST /onboarding/start` also accepts `discoverOnly: true`; use the returned run's suggestions with
@@ -180,6 +202,23 @@ Lists accept `limit` (1–100) and `offset`. Competitor creation requires `compa
 `createMonitor`. Bodies, route parameters, and query values are validated with the shared Zod schemas.
 Webhooks additionally validate the original raw bytes and the documented event envelope.
 
+### Alerts, schedules, and insights
+
+Every analysis run evaluates the saved change against the company's enabled alert rules. A rule
+matches a classification, optionally one competitor and a case-insensitive keyword; one notification
+per matching rule and change is written idempotently, so retries cannot duplicate alerts. Onboarding
+and the demo seed create a default "Significant changes" rule automatically. Notification delivery is
+best-effort like Slack: a delivery failure is traced but never loses the saved change.
+
+Scheduled checks are independent of Context.dev monitors. `POST /schedules` accepts a `pageId` and
+one of 60, 360, 720, or 1440 minutes. The backend polls for due schedules every 30 seconds, advances
+each claim atomically, and enqueues at most 25 runs per tick; disabling a tracked page pauses its
+schedule. Schedules are process-local to one API worker, matching the existing job queue model.
+
+`GET /insights?companyId=…&days=30` aggregates changes over 1–90 days into daily buckets, a severity
+mix, and the five most active competitors. The browser's CSV export serializes the loaded change list
+locally; no server-side export job or printer-friendly PDF is included.
+
 ## Configuration
 
 Copy the project-level `.env.example` files; real `.env` files, local databases, generated clients,
@@ -187,7 +226,7 @@ screenshots, logs, and dependency stores are ignored by Git.
 
 | Variable                                    | Purpose / default                                              |
 | ------------------------------------------- | -------------------------------------------------------------- |
-| `MOCK_CONTEXT`, `MOCK_LLM`, `DEMO_MODE`     | All `true` locally; demo mode requires both mocks              |
+| `MOCK_CONTEXT`, `MOCK_LLM`, `DEMO_MODE`     | `true` locally, `false` in production; demo requires both mocks |
 | `LLM_PROVIDER`                              | `mistral` or `nvidia`; default `mistral`                       |
 | `MISTRAL_MODEL`, `NVIDIA_MODEL`             | Provider model identifiers, configurable independently         |
 | `MISTRAL_API_KEY`, `NVIDIA_API_KEY`         | Both required with `MOCK_LLM=false` to support failover        |
@@ -205,7 +244,9 @@ screenshots, logs, and dependency stores are ignored by Git.
 | `HOST`, `PORT`, `CORS_ORIGINS`, `LOG_LEVEL` | API listener, exact CORS origins, Pino level                   |
 | `NEXT_PUBLIC_API_URL`                       | Web-only public API base, inlined at build time                |
 
-For live operation, set `DEMO_MODE=false` and disable the relevant mocks, then configure credentials.
+For live operation, set `NODE_ENV=production` (which forces all three flags to `false` and rejects
+explicit mock/demo overrides), then configure credentials. In development set `DEMO_MODE=false` and
+disable the relevant mocks.
 Keep `MOCK_LLM=true` if only Context.dev credentials are available: web data is live, while
 classification and strategy remain deterministic demo reasoning. With `MOCK_LLM=false`, both
 Mistral and NVIDIA keys are required for provider failover. Set `DATABASE_URL` to a separate

@@ -25,4 +25,28 @@ describe('API environment', () => {
       /NVIDIA_BASE_URL/,
     );
   });
+
+  it('defaults to live mode in production', () => {
+    const config = parseEnv({
+      NODE_ENV: 'production',
+      CONTEXT_DEV_API_KEY: 'context-key',
+      MISTRAL_API_KEY: 'mistral-key',
+      NVIDIA_API_KEY: 'nvidia-key',
+    });
+    expect(config.MOCK_CONTEXT).toBe(false);
+    expect(config.MOCK_LLM).toBe(false);
+    expect(config.DEMO_MODE).toBe(false);
+  });
+
+  it('refuses mocks and demo mode in production', () => {
+    const credentials = {
+      NODE_ENV: 'production',
+      CONTEXT_DEV_API_KEY: 'context-key',
+      MISTRAL_API_KEY: 'mistral-key',
+      NVIDIA_API_KEY: 'nvidia-key',
+    };
+    expect(() => parseEnv({ ...credentials, DEMO_MODE: 'true' })).toThrow(/NODE_ENV/);
+    expect(() => parseEnv({ ...credentials, MOCK_CONTEXT: 'true' })).toThrow(/NODE_ENV/);
+    expect(() => parseEnv({ ...credentials, MOCK_LLM: 'true' })).toThrow(/NODE_ENV/);
+  });
 });

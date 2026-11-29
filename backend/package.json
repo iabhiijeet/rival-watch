@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "prisma generate && node scripts/dev.ts",
+    "dev": "node scripts/dev.ts",
     "build": "prisma generate && tsc -p tsconfig.build.json",
     "start": "node --enable-source-maps dist/server.js",
     "typecheck": "prisma generate && tsc -p tsconfig.json --noEmit && tsc -p tsconfig.tooling.json",

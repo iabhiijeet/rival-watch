@@ -1,5 +1,6 @@
 export * from './agent-event';
 export * from './agent-run';
+export * from './alerts';
 export * from './analysis';
 export * from './api';
 export * from './battlecard';
@@ -7,7 +8,9 @@ export * from './change';
 export * from './common';
 export * from './company';
 export * from './competitor';
+export * from './insights';
 export * from './requests';
 export * from './responses';
+export * from './schedules';
 export * from './snapshot';
 export * from './tracked-page';

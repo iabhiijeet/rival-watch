@@ -1,5 +1,5 @@
 'use client';
-import type { TrackedPage } from '@rivalwatch/shared';
+import type { ScheduleInterval, TrackedPage } from '@rivalwatch/shared';
 import { RefreshCw } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -12,12 +12,28 @@ import {
   useRun,
   useSnapshots,
 } from '@/hooks/use-intelligence';
+import { useDeleteSchedule, useSchedules, useUpsertSchedule } from '@/hooks/use-schedules';
 import { errorMessage, formatTime } from '@/lib/utils';
 function PageRow({ page, name }: { page: TrackedPage; name: string }) {
   const snapshots = useSnapshots(page.id);
   const check = useCheckNow();
   const run = useRun(check.data?.id);
+  const schedules = useSchedules();
+  const upsert = useUpsertSchedule();
+  const remove = useDeleteSchedule();
+  const schedule = schedules.data?.find((item) => item.pageId === page.id);
   const busy = check.isPending || ['queued', 'running'].includes(run.data?.status ?? '');
+  const changeCadence = (value: string) => {
+    if (value === '0') {
+      if (schedule) remove.mutate(schedule.id);
+      return;
+    }
+    upsert.mutate({
+      pageId: page.id,
+      intervalMinutes: Number(value) as ScheduleInterval,
+      enabled: true,
+    });
+  };
   return (
     <li className="border-t py-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -47,6 +63,22 @@ function PageRow({ page, name }: { page: TrackedPage; name: string }) {
                   : 'Not checked yet'}
           </p>
         </div>
+        <label className="text-xs text-muted-foreground">
+          Auto-check
+          <select
+            aria-label={`Automatic check cadence for ${name} ${page.kind}`}
+            className="ml-2 rounded-lg border bg-background px-2 py-1.5 text-foreground disabled:opacity-50"
+            value={schedule?.intervalMinutes ?? 0}
+            disabled={!page.enabled || upsert.isPending || remove.isPending}
+            onChange={(event) => changeCadence(event.target.value)}
+          >
+            <option value={0}>Off</option>
+            <option value={60}>Hourly</option>
+            <option value={360}>Every 6 hours</option>
+            <option value={720}>Every 12 hours</option>
+            <option value={1440}>Daily</option>
+          </select>
+        </label>
         <Button
           variant="outline"
           size="sm"
@@ -59,6 +91,9 @@ function PageRow({ page, name }: { page: TrackedPage; name: string }) {
         </Button>
       </div>
       {check.error && <ErrorState message={errorMessage(check.error)} />}
+      {(upsert.error || remove.error) && (
+        <ErrorState message={errorMessage(upsert.error ?? remove.error)} />
+      )}
       {run.error && <ErrorState message={errorMessage(run.error)} />}
       {run.data?.status === 'failed' && (
         <ErrorState message={run.data.error ?? 'The check failed. Please try again.'} />

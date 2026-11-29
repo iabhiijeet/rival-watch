@@ -7,6 +7,7 @@ import type { SlackNotifier } from '../integrations/slack-notifier.js';
 import type { LlmService } from '../llm/llm-service.js';
 import type { Repositories } from '../repositories/index.js';
 import { toJson } from '../repositories/serialize.js';
+import type { AlertService } from '../services/alert-service.js';
 import type { ClassificationService } from '../services/classification-service.js';
 import { diffContent } from '../services/diff-service.js';
 import { type AgentEventBus, traceNode } from '../services/event-bus.js';
@@ -43,6 +44,7 @@ export type ChangeGraphDependencies = {
   llm: LlmService;
   events: AgentEventBus;
   notifier: SlackNotifier;
+  alerts: AlertService;
 };
 
 export function createChangeAnalysisGraph(deps: ChangeGraphDependencies) {
@@ -56,6 +58,28 @@ export function createChangeAnalysisGraph(deps: ChangeGraphDependencies) {
     (name: string, work: (state: ChangeStateType) => Promise<Partial<ChangeStateType>>) =>
     (state: ChangeStateType) =>
       traceNode(events, trace(state, name), () => work(state));
+
+  const alertOnChange = async (state: ChangeStateType, change: Change | null) => {
+    if (!change) return;
+    try {
+      const count = await deps.alerts.evaluate(change, state.page);
+      if (count > 0)
+        await events.publish(
+          trace(state, 'notify'),
+          'result',
+          `${count} in-app alert${count === 1 ? '' : 's'} created`,
+          { count },
+        );
+    } catch {
+      // Alerts are an output of the analysis, never a reason to lose the saved change.
+      logger.warn({ runId: state.runId }, 'Analysis saved; in-app alert evaluation failed');
+      await events.publish(
+        trace(state, 'notify'),
+        'error',
+        'Analysis saved, but in-app alerts failed',
+      );
+    }
+  };
 
   const record = async (state: ChangeStateType) => {
     if (!state.previous || !state.diffResult.hasChanges) return null;
@@ -195,6 +219,7 @@ export function createChangeAnalysisGraph(deps: ChangeGraphDependencies) {
       node('notify', async (state) => {
         const change = await record(state);
         if (!change) return { change, notification: 'skipped' };
+        await alertOnChange(state, change);
         try {
           await events.publish(
             trace(state, 'notify'),
@@ -216,7 +241,11 @@ export function createChangeAnalysisGraph(deps: ChangeGraphDependencies) {
     )
     .addNode(
       'record',
-      node('record', async (state) => ({ change: await record(state), notification: 'skipped' })),
+      node('record', async (state) => {
+        const change = await record(state);
+        await alertOnChange(state, change);
+        return { change, notification: 'skipped' };
+      }),
     )
     .addEdge(START, 'fetchSnapshot')
     .addEdge('fetchSnapshot', 'diff')

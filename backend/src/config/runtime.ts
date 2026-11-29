@@ -10,12 +10,15 @@ import { LlmService } from '../llm/llm-service.js';
 import { seedDemo } from '../repositories/demo-seed.js';
 import { createRepositories } from '../repositories/index.js';
 import { toJson } from '../repositories/serialize.js';
+import { AlertService } from '../services/alert-service.js';
 import { ClassificationService } from '../services/classification-service.js';
 import { AgentEventBus } from '../services/event-bus.js';
 import { EventStreamService } from '../services/event-stream-service.js';
+import { InsightService } from '../services/insight-service.js';
 import { IntelligenceService } from '../services/intelligence-service.js';
 import { JobService } from '../services/job-service.js';
 import { MonitoringService } from '../services/monitoring-service.js';
+import { ScheduleService } from '../services/schedule-service.js';
 import { WebhookService } from '../services/webhook-service.js';
 import { AppError } from '../utils/app-error.js';
 import { createDatabase } from './database.js';
@@ -44,6 +47,7 @@ export function createRuntime(config: ApiConfig) {
   const notifier = new SlackNotifier(config.SLACK_WEBHOOK_URL);
   const monitoring = new MonitoringService(config, context, repositories.pages);
   const chat = new ChatAgent(repositories, llm, events);
+  const alerts = new AlertService(repositories);
   const changeGraph = createChangeAnalysisGraph({
     repositories,
     context,
@@ -51,6 +55,7 @@ export function createRuntime(config: ApiConfig) {
     llm,
     events,
     notifier,
+    alerts,
   });
   const onboardingGraph = createOnboardingGraph({
     config,
@@ -61,6 +66,8 @@ export function createRuntime(config: ApiConfig) {
     monitoring,
   });
   const jobs = new JobService(repositories.runs, events);
+  const schedules = new ScheduleService(repositories, jobs);
+  const insights = new InsightService(repositories);
   const intelligence = new IntelligenceService(repositories, jobs, chat, monitoring, events);
   const webhooks = new WebhookService(config, repositories.pages, jobs);
   const streams = new EventStreamService(events, repositories.events);
@@ -73,6 +80,10 @@ export function createRuntime(config: ApiConfig) {
         discoverOnly: job.discoverOnly,
         selected: job.selected,
       });
+      if (!job.discoverOnly) {
+        await alerts.ensureDefaultRule(result.company.id);
+        for (const pageId of result.pageIds) await schedules.upsert(pageId, 1440);
+      }
       return toJson({
         company: result.company,
         competitorIds: result.competitorIds,
@@ -121,6 +132,9 @@ export function createRuntime(config: ApiConfig) {
     context,
     jobs,
     intelligence,
+    alerts,
+    schedules,
+    insights,
     webhooks,
     streams,
     seedDemo: () => seedDemo(db, config.API_PUBLIC_URL),
@@ -129,9 +143,11 @@ export function createRuntime(config: ApiConfig) {
       if (config.DEMO_MODE) await seedDemo(db, config.API_PUBLIC_URL);
       await repositories.cache.prune();
       await jobs.start();
+      schedules.start();
     },
     async close() {
       streams.close();
+      await schedules.stop();
       await jobs.stop();
       await events.flush();
       await db.$disconnect();

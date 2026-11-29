@@ -1,8 +1,11 @@
 import { Router } from 'express';
 
 import type { Runtime } from '../config/runtime.js';
+import { createAlertsController } from '../controllers/alerts-controller.js';
 import { createCompetitorController } from '../controllers/competitor-controller.js';
+import { createInsightsController } from '../controllers/insights-controller.js';
 import { createIntelligenceController } from '../controllers/intelligence-controller.js';
+import { createSchedulesController } from '../controllers/schedules-controller.js';
 import { createTrackedPageController } from '../controllers/tracked-page-controller.js';
 
 export function createIntelligenceRouter(runtime: Runtime, demoEnabled: boolean) {
@@ -10,6 +13,9 @@ export function createIntelligenceRouter(runtime: Runtime, demoEnabled: boolean)
   const competitors = createCompetitorController(runtime.intelligence);
   const pages = createTrackedPageController(runtime.intelligence);
   const intelligence = createIntelligenceController(runtime, demoEnabled);
+  const alerts = createAlertsController(runtime);
+  const schedules = createSchedulesController(runtime);
+  const insights = createInsightsController(runtime);
   router.get('/companies', ...competitors.companies);
   router.post('/onboarding/start', ...intelligence.onboarding);
   router.post('/onboarding/confirm', ...intelligence.confirmOnboarding);
@@ -31,6 +37,18 @@ export function createIntelligenceRouter(runtime: Runtime, demoEnabled: boolean)
   router.get('/usage', ...intelligence.usage);
   router.get('/agent-runs/:id', ...intelligence.run);
   router.get('/events', ...intelligence.events);
+  router.get('/alert-rules', ...alerts.listRules);
+  router.post('/alert-rules', ...alerts.createRule);
+  router.patch('/alert-rules/:id', ...alerts.updateRule);
+  router.delete('/alert-rules/:id', ...alerts.deleteRule);
+  router.get('/notifications', ...alerts.notifications);
+  router.get('/notifications/unread-count', ...alerts.unread);
+  router.post('/notifications/read-all', ...alerts.markAllRead);
+  router.post('/notifications/:id/read', ...alerts.markRead);
+  router.get('/schedules', ...schedules.list);
+  router.post('/schedules', ...schedules.upsert);
+  router.delete('/schedules/:id', ...schedules.remove);
+  router.get('/insights', ...insights.get);
   router.post('/demo/simulate-change', ...intelligence.demo);
   router.post('/demo/seed-history', ...intelligence.seedDemo);
   return router;

@@ -1,9 +1,12 @@
 import { z } from 'zod';
 
 import { agentRunSchema } from './agent-run.js';
+import { alertRuleSchema, notificationSchema } from './alerts.js';
 import { battlecardSchema } from './battlecard.js';
 import { changeSchema } from './change.js';
 import { companySchema } from './company.js';
+import { insightsSchema } from './insights.js';
+import { checkScheduleSchema } from './schedules.js';
 import { snapshotSchema } from './snapshot.js';
 import { trackedPageSchema } from './tracked-page.js';
 
@@ -13,6 +16,11 @@ export const companiesResponseSchema = z.object({ data: z.array(companySchema) }
 export const battlecardsResponseSchema = z.object({ data: z.array(battlecardSchema) });
 export const trackedPagesResponseSchema = z.object({ data: z.array(trackedPageSchema) });
 export const snapshotsResponseSchema = z.object({ data: z.array(snapshotSchema) });
+export const alertRulesResponseSchema = z.object({ data: z.array(alertRuleSchema) });
+export const notificationsResponseSchema = z.object({ data: z.array(notificationSchema) });
+export const unreadCountResponseSchema = z.object({ data: z.object({ count: z.number().int() }) });
+export const schedulesResponseSchema = z.object({ data: z.array(checkScheduleSchema) });
+export const insightsResponseSchema = z.object({ data: insightsSchema });
 export const chatResponseSchema = z.object({ runId: z.uuid(), answer: z.string() });
 export const chatStreamEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('reset') }),

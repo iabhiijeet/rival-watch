@@ -1,5 +1,9 @@
+import type { AlertRuleUpdate } from '@rivalwatch/shared';
 import {
   agentRunResponseSchema,
+  alertRuleCreateSchema,
+  alertRulesResponseSchema,
+  alertRuleUpdateSchema,
   apiErrorResponseSchema,
   battlecardsResponseSchema,
   changesResponseSchema,
@@ -11,10 +15,15 @@ import {
   companiesResponseSchema,
   competitorSchema,
   healthResponseSchema,
+  insightsResponseSchema,
+  notificationsResponseSchema,
   onboardingConfirmSchema,
   onboardingRequestSchema,
+  schedulesResponseSchema,
+  scheduleUpsertSchema,
   snapshotsResponseSchema,
   trackedPagesResponseSchema,
+  unreadCountResponseSchema,
   usageResponseSchema,
 } from '@rivalwatch/shared';
 import type { z } from 'zod';
@@ -87,6 +96,42 @@ const json = (body: unknown): RequestInit => ({
   headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify(body),
 });
+const patch = (body: unknown): RequestInit => ({
+  method: 'PATCH',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(body),
+});
+const del = (): RequestInit => ({ method: 'DELETE' });
+const query = (params: Record<string, string | number | boolean | undefined>) => {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params))
+    if (value !== undefined) search.set(key, String(value));
+  const value = search.toString();
+  return value ? `?${value}` : '';
+};
+
+/** Endpoints that intentionally return 204 with no JSON body. */
+export async function apiNoContent(path: string, options: RequestInit) {
+  const url = `${env.NEXT_PUBLIC_API_URL.replace(/\/$/, '')}/${path.replace(/^\/+/, '')}`;
+  const headers = new Headers(options.headers);
+  headers.set('Accept', 'application/json');
+  const response = await fetch(url, {
+    ...options,
+    headers,
+    signal: AbortSignal.timeout(5_000),
+    cache: 'no-store',
+  });
+  if (response.ok) return;
+  const body: unknown = await response.json().catch(() => undefined);
+  const parsed = apiErrorResponseSchema.safeParse(body);
+  throw new ApiClientError(
+    parsed.success ? parsed.data.error.message : `API request failed (${response.status})`,
+    response.status,
+    parsed.success ? parsed.data.error.code : 'HTTP_ERROR',
+    parsed.success ? parsed.data.error.requestId : undefined,
+  );
+}
+
 export const apiBaseUrl = env.NEXT_PUBLIC_API_URL.replace(/\/$/, '');
 export const apiClient = {
   health: (signal?: AbortSignal) =>
@@ -134,6 +179,55 @@ export const apiClient = {
     ).then((r) => r.data),
   seed: () =>
     apiRequest('/demo/seed-history', schema.object({ companyId: schema.uuid() }), json({})),
+  alertRules: (companyId?: string) =>
+    apiRequest(`/alert-rules${query({ companyId, limit: 100 })}`, alertRulesResponseSchema).then(
+      (r) => r.data,
+    ),
+  createAlertRule: (input: z.input<typeof alertRuleCreateSchema>) =>
+    apiRequest(
+      '/alert-rules',
+      schema.object({ data: alertRulesResponseSchema.shape.data.element }),
+      json(alertRuleCreateSchema.parse(input)),
+    ).then((r) => r.data),
+  updateAlertRule: (id: string, input: AlertRuleUpdate) =>
+    apiRequest(
+      `/alert-rules/${id}`,
+      schema.object({ data: alertRulesResponseSchema.shape.data.element }),
+      patch(alertRuleUpdateSchema.parse(input)),
+    ).then((r) => r.data),
+  deleteAlertRule: (id: string) => apiNoContent(`/alert-rules/${id}`, del()),
+  notifications: (companyId?: string, unreadOnly = false) =>
+    apiRequest(
+      `/notifications${query({ companyId, unreadOnly, limit: 100 })}`,
+      notificationsResponseSchema,
+    ).then((r) => r.data),
+  unreadCount: (companyId?: string) =>
+    apiRequest(
+      `/notifications/unread-count${query({ companyId })}`,
+      unreadCountResponseSchema,
+    ).then((r) => r.data.count),
+  markNotificationRead: (id: string) => apiNoContent(`/notifications/${id}/read`, json({})),
+  markAllNotificationsRead: (companyId?: string) =>
+    apiRequest(
+      '/notifications/read-all',
+      unreadCountResponseSchema,
+      json({ ...(companyId ? { companyId } : {}) }),
+    ).then((r) => r.data.count),
+  schedules: (companyId?: string) =>
+    apiRequest(`/schedules${query({ companyId, limit: 100 })}`, schedulesResponseSchema).then(
+      (r) => r.data,
+    ),
+  upsertSchedule: (input: z.input<typeof scheduleUpsertSchema>) =>
+    apiRequest(
+      '/schedules',
+      schema.object({ data: schedulesResponseSchema.shape.data.element }),
+      json(scheduleUpsertSchema.parse(input)),
+    ).then((r) => r.data),
+  deleteSchedule: (id: string) => apiNoContent(`/schedules/${id}`, del()),
+  insights: (companyId: string | undefined, days: number) =>
+    apiRequest(`/insights${query({ companyId, days })}`, insightsResponseSchema).then(
+      (r) => r.data,
+    ),
 };
 
 export async function streamChat(

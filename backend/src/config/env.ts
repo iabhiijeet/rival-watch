@@ -92,10 +92,27 @@ const envSchema = z
           'Demo mode requires MOCK_CONTEXT=true and MOCK_LLM=true; set DEMO_MODE=false for live use',
       });
     }
+    if (
+      config.NODE_ENV === 'production' &&
+      (config.MOCK_CONTEXT || config.MOCK_LLM || config.DEMO_MODE)
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['NODE_ENV'],
+        message:
+          'Production cannot run with mock context, mock LLM, or demo mode; remove those overrides',
+      });
+    }
   });
 
 export function parseEnv(input: NodeJS.ProcessEnv) {
-  const result = envSchema.safeParse(input);
+  // Production must never silently serve fixtures or seed demo data. Explicit
+  // opt-ins are still validated by the refinement below and will be rejected.
+  const normalized =
+    input.NODE_ENV === 'production'
+      ? { MOCK_CONTEXT: 'false', MOCK_LLM: 'false', DEMO_MODE: 'false', ...input }
+      : input;
+  const result = envSchema.safeParse(normalized);
   if (!result.success) {
     const issues = result.error.issues.map(
       (issue) => `  ${issue.path.join('.')}: ${issue.message}`,

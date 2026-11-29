@@ -19,6 +19,8 @@ model Company {
   updatedAt    DateTime     @updatedAt
   competitors  Competitor[]
   agentRuns    AgentRun[]
+  alertRules   AlertRule[]
+  notifications Notification[]
 }
 
 model Competitor {
@@ -35,6 +37,8 @@ model Competitor {
   snapshots    Snapshot[]
   changes      Change[]
   battlecard   Battlecard?
+  alertRules   AlertRule[]
+  notifications Notification[]
 
   @@unique([companyId, websiteUrl])
 }
@@ -53,6 +57,7 @@ model TrackedPage {
   snapshots     Snapshot[]
   changes       Change[]
   agentRuns     AgentRun[]
+  schedule      CheckSchedule?
 
   @@unique([competitorId, url])
   @@index([url])
@@ -95,6 +100,7 @@ model Change {
   impact             String?
   recommendation     String?
   detectedAt         DateTime    @default(now())
+  notifications      Notification[]
 
   @@index([competitorId, detectedAt])
   @@index([classification, detectedAt])
@@ -153,4 +159,60 @@ model ScrapeCache {
   key       String   @id
   result    Json
   expiresAt DateTime
+}
+
+/// Rules that turn detected changes into in-app notifications.
+model AlertRule {
+  id             String       @id @default(uuid())
+  companyId      String
+  company        Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  competitorId   String?
+  competitor     Competitor?  @relation(fields: [competitorId], references: [id], onDelete: SetNull)
+  name           String
+  classification String
+  keyword        String?
+  enabled        Boolean      @default(true)
+  notifications  Notification[]
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([companyId, name])
+  @@index([companyId, enabled])
+}
+
+/// Durable in-app alert inbox. One notification is created per matching rule and change.
+model Notification {
+  id             String      @id @default(uuid())
+  companyId      String
+  company        Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  alertRuleId    String?
+  alertRule      AlertRule?  @relation(fields: [alertRuleId], references: [id], onDelete: SetNull)
+  changeId       String?
+  change         Change?     @relation(fields: [changeId], references: [id], onDelete: SetNull)
+  competitorId   String?
+  competitor     Competitor? @relation(fields: [competitorId], references: [id], onDelete: SetNull)
+  title          String
+  body           String
+  classification String?
+  readAt         DateTime?
+  createdAt      DateTime    @default(now())
+
+  @@unique([alertRuleId, changeId])
+  @@index([companyId, createdAt])
+  @@index([companyId, readAt])
+}
+
+/// Automatic check cadence for a tracked page, independent of provider monitors.
+model CheckSchedule {
+  id              String      @id @default(uuid())
+  pageId          String      @unique
+  page            TrackedPage @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  intervalMinutes Int
+  enabled         Boolean     @default(true)
+  nextRunAt       DateTime
+  lastRunAt       DateTime?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  @@index([enabled, nextRunAt])
 }

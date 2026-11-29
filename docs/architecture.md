@@ -9,8 +9,10 @@ boundaries, while repositories retain native Prisma date/JSON types internally.
 
 PostgreSQL stores Company, Competitor, TrackedPage, immutable Snapshot, Change, Battlecard, and AgentRun.
 AgentEventRecord, UsageLog, and ScrapeCache add durable tracing, credit accounting, and scrape reuse.
-The committed SQL migration matches `schema.prisma`; Prisma 7 uses the official `@prisma/adapter-pg`
-driver adapter. The seed is transactional and idempotent, with four days of fictional history.
+AlertRule and Notification implement the in-app alert inbox; CheckSchedule stores per-page cadence.
+The committed SQL migrations match `schema.prisma`; Prisma 7 uses the official `@prisma/adapter-pg`
+driver adapter. The seed is transactional and idempotent, with four days of fictional history, a
+default alert rule, and a daily schedule for every seeded page.
 
 ## Change-analysis graph
 
@@ -23,9 +25,10 @@ flowchart TD
   Decision -->|significant| Research[research: Context.dev search and sourced answer]
   Research --> Strategize[strategize: implications and recommendation]
   Strategize --> Notify[notify: persist Change and Battlecard, then optional Slack]
-  Notify --> End([End])
+  Notify --> Alerts[evaluate alert rules → in-app notifications]
+  Alerts --> End([End])
   Decision -->|minor or noise| Record[record: save changed evidence without notification]
-  Record --> End
+  Record --> Alerts
 ```
 
 Both this graph and onboarding use `@langchain/langgraph` StateGraph with typed Annotation state.
@@ -94,6 +97,14 @@ Snapshots and Changes are unique per analysis run, limiting duplicate records du
 External calls and Slack delivery have at-least-once semantics across crashes, not exactly-once
 delivery. There is no distributed worker lease; use one API process per database.
 
+A separate in-process scheduler polls `CheckSchedule` every 30 seconds, atomically advances due rows,
+and enqueues analysis jobs (at most 25 per tick). It is started and drained with the runtime, so
+shutdown does not leave a half-processed tick. Context.dev monitors remain an independent trigger.
+After every saved change, `AlertService` evaluates enabled rules (classification, competitor, and
+case-insensitive keyword) and upserts notifications keyed by `(alertRuleId, changeId)`; a failure is
+traced but cannot undo the change. `InsightService` aggregates stored changes in SQL, then buckets and
+ranks them in memory for `GET /insights`.
+
 The event bus serializes persistence before live delivery. Nodes emit start/result/error events;
 integration calls and LLM attempts emit tool/retry events. SSE subscribes before replay to close the
 replay/live race, supports `Last-Event-ID` and `runId`, sends heartbeats, and bounds slow-client buffers.
@@ -123,9 +134,10 @@ strings are excluded from DTOs and routine request logs.
 ## Verification
 
 Vitest covers diff bounds/normalization, structured classification parsing, bounded LLM failover,
-raw-body signatures and webhook handling, cache/usage behavior, event ordering, and optional
-PostgreSQL workflow integration. Testing Library covers event validation/deduplication/reconnect/cleanup and change-card
-diff/strategy rendering. `npm --prefix backend run smoke` tests a running mock API plus an actual SSE
+raw-body signatures and webhook handling, cache/usage behavior, event ordering, alert rule matching,
+insight aggregation, schedule claiming/enqueueing, production env defaults, new route validation, and
+optional PostgreSQL workflow integration. Testing Library covers event validation/deduplication/reconnect/cleanup,
+change-card diff/strategy rendering, and CSV escaping. `npm --prefix backend run smoke` tests a running mock API plus an actual SSE
 reader. `npm --prefix frontend run smoke` exercises the browser workflow and checks for browser errors
 and mobile overflow. Each project's npm lockfile fixes dependency resolution for local runs and CI.
 
@@ -134,7 +146,7 @@ and mobile overflow. Each project's npm lockfile fixes dependency resolution for
 ```mermaid
 flowchart LR
   Routes[Next.js App Router server pages] --> UI[Small feature client components]
-  UI --> Hooks[Query / onboarding / chat hooks]
+  UI --> Hooks[Query / onboarding / chat / alert / schedule / insight hooks]
   Hooks --> Client[Typed fetch client + shared Zod contracts]
   Client --> REST[Express REST and POST chat stream]
   SSE[GET events: EventSource] --> Trace[Shared trace provider]
@@ -148,6 +160,9 @@ One shared EventSource validates incoming events, deduplicates IDs, bounds its v
 preserves native reconnect cursors. Terminal reconnects use a validated `after` query cursor. Query
 hooks select the current company and refetch after trace updates; periodic refetch is a recovery path.
 Pages/components render view state; API calls and stream parsing stay in hooks/services.
+`/alerts` manages rules and the notification inbox, `/insights` renders aggregates and exports CSV
+from the loaded change list, and tracked-page rows set per-page schedules. All new mutations
+invalidate the shared `dataKey` query namespace, so trace and SSE updates refresh them too.
 `POST /chat` streams LangGraph message chunks in live LLM mode and a single deterministic answer
 frame in mock mode. Provider retries reset partial output; the final envelope contains the saved answer.
 

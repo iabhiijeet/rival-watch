@@ -1,5 +1,6 @@
 export * from './agent-event.js';
 export * from './agent-run.js';
+export * from './alerts.js';
 export * from './analysis.js';
 export * from './api.js';
 export * from './battlecard.js';
@@ -7,7 +8,9 @@ export * from './change.js';
 export * from './common.js';
 export * from './company.js';
 export * from './competitor.js';
+export * from './insights.js';
 export * from './requests.js';
 export * from './responses.js';
+export * from './schedules.js';
 export * from './snapshot.js';
 export * from './tracked-page.js';
