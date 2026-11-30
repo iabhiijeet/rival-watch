@@ -32,4 +32,10 @@ describe('new feature routes', () => {
     await request(app).get('/notifications?unreadOnly=maybe').expect(400);
     await request(app).get('/insights?days=0').expect(400);
   });
+
+  it('bounds competitor batch limits before running discovery', async () => {
+    await request(app).post('/shark-tank/competitors/run').send({ limit: 0 }).expect(400);
+    await request(app).post('/shark-tank/competitors/run').send({ limit: 101 }).expect(400);
+    await request(app).post('/shark-tank/competitors/run').send({ force: 'yes' }).expect(400);
+  });
 });

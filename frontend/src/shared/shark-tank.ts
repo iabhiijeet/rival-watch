@@ -182,13 +182,46 @@ export const sharkTankSummaryResponseSchema = z.object({
 });
 
 export const startupCompetitorsSchema = z.object({
-  competitors: z.array(startupCompetitorSchema).min(3).max(5),
+  competitors: z.array(startupCompetitorSchema).min(2).max(3),
 });
 
 export const sharkTankCompetitorsResponseSchema = z.object({
   data: z.object({
     competitors: z.array(startupCompetitorSchema),
     generatedAt: z.iso.datetime(),
+  }),
+});
+
+export const sharkTankCompetitorRequestSchema = z.object({
+  force: z.boolean().default(false),
+});
+
+export const sharkTankCompetitorBatchRequestSchema = z.object({
+  limit: z.number().int().min(1).max(100).default(10),
+  force: z.boolean().default(false),
+});
+
+export const sharkTankCompetitorBatchResponseSchema = z.object({
+  data: z.object({
+    processed: z.number().int(),
+    discovered: z.number().int(),
+    failed: z.number().int(),
+    results: z.array(
+      z.object({
+        startupId: z.uuid(),
+        status: z.enum(['discovered', 'failed']),
+        generatedAt: z.iso.datetime().nullable(),
+        error: z.string().nullable(),
+      }),
+    ),
+  }),
+});
+
+export const sharkTankCompetitorStatusResponseSchema = z.object({
+  data: z.object({
+    total: z.number().int(),
+    withCompetitors: z.number().int(),
+    pending: z.number().int(),
   }),
 });
 

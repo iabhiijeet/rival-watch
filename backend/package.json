@@ -17,6 +17,7 @@
     "db:import-shark-tank": "tsc -p tsconfig.runtime.json && node .cache/runtime/scripts/import-shark-tank.js",
     "db:backfill-shark-tank": "tsc -p tsconfig.runtime.json && node .cache/runtime/scripts/backfill-shark-tank-categories.js",
     "db:enrich-shark-tank": "tsc -p tsconfig.runtime.json && node .cache/runtime/scripts/enrich-shark-tank.js",
+    "db:discover-shark-tank-competitors": "tsc -p tsconfig.runtime.json && node .cache/runtime/scripts/discover-shark-tank-competitors.js",
     "db:clear-demo": "tsc -p tsconfig.runtime.json && node .cache/runtime/scripts/clear-demo-workspace.js",
     "smoke": "tsc -p tsconfig.runtime.json && node .cache/runtime/scripts/smoke-api.js",
     "verify:context": "tsc -p tsconfig.runtime.json && node .cache/runtime/scripts/verify-context.js",

@@ -2,6 +2,8 @@ import { z } from 'zod';
 
 import type { Runtime } from '../config/runtime.js';
 import {
+  sharkTankCompetitorBatchRequestSchema,
+  sharkTankCompetitorRequestSchema,
   sharkTankEnrichmentBatchRequestSchema,
   sharkTankEnrichmentRequestSchema,
   sharkTankIdParamsSchema,
@@ -30,9 +32,18 @@ export function createSharkTankController(runtime: Runtime) {
       },
     ),
     discoverCompetitors: validatedController(
-      z.object({ params: sharkTankIdParamsSchema }),
-      async ({ params }, _req, res) => {
-        res.json({ data: await service.discoverCompetitors(params.id) });
+      z.object({ params: sharkTankIdParamsSchema, body: sharkTankCompetitorRequestSchema }),
+      async ({ params, body }, _req, res) => {
+        res.json({ data: await service.discoverCompetitors(params.id, body.force) });
+      },
+    ),
+    competitorStatus: validatedController(z.object({}), async (_input, _req, res) => {
+      res.json({ data: await service.competitorStatus() });
+    }),
+    competitorBatch: validatedController(
+      z.object({ body: sharkTankCompetitorBatchRequestSchema }),
+      async ({ body }, _req, res) => {
+        res.json({ data: await service.runCompetitorBatch(body) });
       },
     ),
     researchScenario: validatedController(

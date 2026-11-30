@@ -31,6 +31,11 @@ const envSchema = z
     MISTRAL_API_KEY: optionalSecret,
     NVIDIA_API_KEY: optionalSecret,
     CONTEXT_DEV_API_KEY: optionalSecret,
+    ZENROWS_API_KEY: optionalSecret,
+    ZENROWS_PROFILE_API_KEY: optionalSecret,
+    ZENROWS_COMPETITOR_API_KEY: optionalSecret,
+    ZENROWS_JS_RENDER: z.stringbool().default(false),
+    ZENROWS_TIMEOUT_MS: z.coerce.number().int().min(1_000).max(120_000).default(20_000),
     CONTEXT_WEBHOOK_SECRET: optionalSecret,
     CONTEXT_WEBHOOK_URL: z.preprocess(
       (value) => (value === '' ? undefined : value),
@@ -67,13 +72,8 @@ const envSchema = z
       .default('postgresql://localhost:5432/rivalwatch'),
   })
   .superRefine((config, context) => {
-    if (!config.MOCK_CONTEXT && !config.CONTEXT_DEV_API_KEY) {
-      context.addIssue({
-        code: 'custom',
-        path: ['CONTEXT_DEV_API_KEY'],
-        message: 'Required when MOCK_CONTEXT=false',
-      });
-    }
+    // Agent web work now runs through ZenRows. Context.dev credentials are
+    // optional and only used for monitor lifecycle calls when present.
     if (!config.MOCK_LLM) {
       for (const key of ['MISTRAL_API_KEY', 'NVIDIA_API_KEY'] as const) {
         if (!config[key])
@@ -105,13 +105,32 @@ const envSchema = z
     }
   });
 
+function withZenRowsKeyFallbacks(input: NodeJS.ProcessEnv) {
+  const legacy = Object.entries(input).find(
+    ([key, value]) => /^zenrows?[_-]?api(?:[_-]?key)?$/i.test(key) && Boolean(value),
+  )?.[1];
+  const fallback =
+    input.ZENROWS_API_KEY ||
+    legacy ||
+    input.ZENROWS_PROFILE_API_KEY ||
+    input.ZENROWS_COMPETITOR_API_KEY;
+  if (!fallback) return input;
+  return {
+    ...input,
+    ZENROWS_API_KEY: input.ZENROWS_API_KEY || fallback,
+    ZENROWS_PROFILE_API_KEY: input.ZENROWS_PROFILE_API_KEY || fallback,
+    ZENROWS_COMPETITOR_API_KEY: input.ZENROWS_COMPETITOR_API_KEY || fallback,
+  };
+}
+
 export function parseEnv(input: NodeJS.ProcessEnv) {
   // Production must never silently serve fixtures or seed demo data. Explicit
   // opt-ins are still validated by the refinement below and will be rejected.
-  const normalized =
+  const normalized = withZenRowsKeyFallbacks(
     input.NODE_ENV === 'production'
       ? { MOCK_CONTEXT: 'false', MOCK_LLM: 'false', DEMO_MODE: 'false', ...input }
-      : input;
+      : input,
+  );
   const result = envSchema.safeParse(normalized);
   if (!result.success) {
     const issues = result.error.issues.map(

@@ -21,7 +21,12 @@ import {
   onboardingRequestSchema,
   schedulesResponseSchema,
   scheduleUpsertSchema,
+  sharkTankCompetitorBatchResponseSchema,
   sharkTankCompetitorsResponseSchema,
+  sharkTankCompetitorStatusResponseSchema,
+  sharkTankEnrichmentBatchResponseSchema,
+  sharkTankEnrichmentResponseSchema,
+  sharkTankEnrichmentStatusResponseSchema,
   sharkTankListResponseSchema,
   sharkTankScenarioResponseSchema,
   sharkTankStartupResponseSchema,
@@ -251,12 +256,23 @@ export const apiClient = {
     ),
   sharkTankStartup: (id: string) =>
     apiRequest(`/shark-tank/startups/${id}`, sharkTankStartupResponseSchema).then((r) => r.data),
-  discoverSharkTankCompetitors: (id: string) =>
+  discoverSharkTankCompetitors: (id: string, force = false) =>
     apiRequest(
       `/shark-tank/startups/${id}/competitors`,
       sharkTankCompetitorsResponseSchema,
-      json({}),
+      json({ force }),
       180_000,
+    ).then((r) => r.data),
+  sharkTankCompetitorStatus: () =>
+    apiRequest('/shark-tank/competitors/status', sharkTankCompetitorStatusResponseSchema).then(
+      (r) => r.data,
+    ),
+  runSharkTankCompetitorBatch: (limit = 10, force = false) =>
+    apiRequest(
+      '/shark-tank/competitors/run',
+      sharkTankCompetitorBatchResponseSchema,
+      json({ limit, force }),
+      600_000,
     ).then((r) => r.data),
   researchSharkTankScenario: (id: string, force = false) =>
     apiRequest(
@@ -264,6 +280,24 @@ export const apiClient = {
       sharkTankScenarioResponseSchema,
       json({ force }),
       180_000,
+    ).then((r) => r.data),
+  sharkTankEnrichmentStatus: () =>
+    apiRequest('/shark-tank/enrichment/status', sharkTankEnrichmentStatusResponseSchema).then(
+      (r) => r.data,
+    ),
+  enrichSharkTankStartup: (id: string, force = false) =>
+    apiRequest(
+      `/shark-tank/startups/${id}/enrich`,
+      sharkTankEnrichmentResponseSchema,
+      json({ force }),
+      180_000,
+    ).then((r) => r.data),
+  runSharkTankEnrichmentBatch: (limit = 10, force = false) =>
+    apiRequest(
+      '/shark-tank/enrichment/run',
+      sharkTankEnrichmentBatchResponseSchema,
+      json({ limit, force }),
+      600_000,
     ).then((r) => r.data),
 };
 

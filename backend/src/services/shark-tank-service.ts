@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 import type { ContextService } from '../integrations/context-dev/context-service.js';
 import type { SearchResult } from '../integrations/context-dev/types.js';
+import type { ZenRowsService } from '../integrations/zenrows/zenrows-service.js';
 import type { LlmService } from '../llm/llm-service.js';
 import type { AgentRunRepository } from '../repositories/agent-run-repository.js';
 import { toJson } from '../repositories/serialize.js';
@@ -20,6 +21,47 @@ import { AppError } from '../utils/app-error.js';
 import type { AgentEventBus, TraceContext } from './event-bus.js';
 
 const COMPETITOR_CACHE_MS = 7 * 24 * 60 * 60 * 1000;
+const MAX_COMPETITORS = 3;
+const MIN_COMPETITORS = 2;
+const BATCH_DELAY_MS = 1000;
+const NON_COMPETITOR_HOSTS = [
+  'reddit.com',
+  'quora.com',
+  'medium.com',
+  'cbinsights.com',
+  'crunchbase.com',
+  'linkedin.com',
+  'facebook.com',
+  'instagram.com',
+  'youtube.com',
+  'x.com',
+  'twitter.com',
+  'wikipedia.org',
+  'pinterest.com',
+  'blogspot.com',
+  'wordpress.com',
+  'substack.com',
+  'trustpilot.com',
+  'glassdoor.com',
+  'merriam-webster.com',
+  'dictionary.com',
+  'thefreedictionary.com',
+  'collinsdictionary.com',
+  'cambridge.org',
+  'oxfordlearnersdictionaries.com',
+  'urbandictionary.com',
+  'bing.com',
+  'duckduckgo.com',
+  'google.com',
+  'yahoo.com',
+];
+const ARTICLE_TITLE =
+  /[:|]|\b(list of|top \d|best |alternatives?|competitors?|review|guide|how to|definition|dictionary|meaning|synonyms?|pronunciation|translate|more info)\b/i;
+
+function delay(ms: number) {
+  return new Promise<void>((resolve) => setTimeout(resolve, ms));
+}
+
 const researchSchema = z.array(
   z.object({
     name: z.string().trim().min(1).max(200),
@@ -34,6 +76,13 @@ function originOf(value: string) {
   } catch {
     return null;
   }
+}
+
+function isCompetitorOrigin(value: string) {
+  const origin = originOf(value);
+  if (!origin) return false;
+  const host = new URL(origin).hostname.toLowerCase();
+  return !NON_COMPETITOR_HOSTS.some((blocked) => host === blocked || host.endsWith(`.${blocked}`));
 }
 
 function parseResearchAnswer(answer: string) {
@@ -138,6 +187,7 @@ export class SharkTankService {
     private readonly context: ContextService,
     private readonly llm: LlmService,
     private readonly events: AgentEventBus,
+    private readonly competitorZenRows: ZenRowsService,
   ) {}
 
   list(input: SharkTankQuery) {
@@ -154,10 +204,11 @@ export class SharkTankService {
     return startup;
   }
 
-  async discoverCompetitors(id: string) {
+  async discoverCompetitors(id: string, force = false) {
     const startup = await this.get(id);
     const generatedAt = startup.competitorsGeneratedAt;
     if (
+      !force &&
       startup.discoveredCompetitors.length > 0 &&
       generatedAt &&
       Date.now() - Date.parse(generatedAt) < COMPETITOR_CACHE_MS
@@ -170,7 +221,7 @@ export class SharkTankService {
       id: trace.runId,
       kind: 'chat',
       status: 'running',
-      input: toJson({ operation: 'discoverCompetitors', startupId: id }),
+      input: toJson({ operation: 'discoverCompetitors', startupId: id, force }),
     });
 
     try {
@@ -179,7 +230,7 @@ export class SharkTankService {
         : startup.industry
           ? ` in ${startup.industry}`
           : '';
-      const query = `Official websites of direct competitors and alternatives to ${startup.startupName}${description}`;
+      const query = `${startup.startupName}${description} competitors alternatives`;
       const search = await this.context.searchWeb(query, trace);
 
       let ownOrigin = '';
@@ -191,7 +242,15 @@ export class SharkTankService {
       const candidates = [
         ...new Map(search.map((result) => [new URL(result.url).origin, result] as const)).values(),
       ]
-        .filter((result) => new URL(result.url).origin !== ownOrigin)
+        .filter((result) => {
+          const origin = new URL(result.url).origin;
+          return (
+            origin !== ownOrigin &&
+            isCompetitorOrigin(origin) &&
+            !ARTICLE_TITLE.test(result.title) &&
+            result.title.length <= 100
+          );
+        })
         .map((result) => ({
           name: result.title.slice(0, 200),
           websiteUrl: new URL(result.url).origin,
@@ -204,10 +263,10 @@ export class SharkTankService {
       try {
         discovered = await this.llm.structured(
           startupCompetitorsSchema,
-          'Identify 3 to 5 direct competitors. Only use official website origins found in the search results. Exclude the startup website and duplicate domains. Give a short reason grounded in the search evidence and use a supplied result URL as sourceUrl.',
+          'Identify 2 to 3 direct competitors. Use only official brand website origins found in the search results, with the brand name rather than an article title. Exclude the startup website, duplicate domains, forums, listicles, and review or aggregator pages. Give a short reason grounded in the search evidence and use a supplied result URL as sourceUrl.',
           { startup, search },
           {
-            competitors: candidates.slice(0, 5).map((candidate) => ({
+            competitors: candidates.slice(0, MAX_COMPETITORS).map((candidate) => ({
               name: candidate.name,
               websiteUrl: candidate.websiteUrl,
               description: candidate.description,
@@ -229,7 +288,7 @@ export class SharkTankService {
         let researchCompetitors: StartupCompetitor[] = [];
         try {
           const research = await this.context.answerQuestion(
-            `Identify 3 to 5 direct competitors to ${startup.startupName}${description}. Exclude ${startup.companyWebsite ?? 'the startup website'}. Return a JSON array only with fields name, website, and reason. Use official competitor websites and do not invent facts.`,
+            `Identify 2 to 3 direct competitors to ${startup.startupName}${description}. Exclude ${startup.companyWebsite ?? 'the startup website'}. Return a JSON array only with fields name, website, and reason. Use official brand websites, not forums, listicles, or aggregator pages, and do not invent facts.`,
             trace,
           );
           const items = parseResearchAnswer(research.answer) ?? [];
@@ -239,18 +298,19 @@ export class SharkTankService {
           }
           researchCompetitors = items.flatMap((item) => {
             const origin = originOf(item.website);
-            if (!origin || origin === ownOrigin) return [];
+            if (!origin || origin === ownOrigin || !isCompetitorOrigin(origin)) return [];
             const source = research.sources.find(
               (candidateSource) => originOf(candidateSource) === origin,
             );
             const sourceUrl = source ? httpUrlSchema.safeParse(source).data : undefined;
+            if (!sourceUrl) return [];
             return [
               {
                 name: item.name,
                 websiteUrl: origin,
                 description: item.reason,
                 reason: item.reason,
-                ...(sourceUrl ? { sourceUrl } : {}),
+                sourceUrl,
               },
             ];
           });
@@ -263,16 +323,12 @@ export class SharkTankService {
         }
 
         if (researchCompetitors.length === 0) {
-          researchCompetitors = candidates.slice(0, 5).map((candidate) => ({
-            name: candidate.name,
-            websiteUrl: candidate.websiteUrl,
-            description: candidate.description,
-            reason:
-              'Found in live web search results. Ranking was unavailable, so this is an unranked evidence candidate.',
-            sourceUrl: candidate.sourceUrl,
-          }));
+          throw new AppError(
+            'Competitor ranking unavailable; LLM synthesis returned no sourced candidates',
+            422,
+            'INSUFFICIENT_EVIDENCE',
+          );
         }
-        for (const competitor of researchCompetitors) allowedOrigins.add(competitor.websiteUrl);
         discovered = { competitors: researchCompetitors };
       }
 
@@ -282,28 +338,110 @@ export class SharkTankService {
           return [origin, { ...item, websiteUrl: origin } satisfies StartupCompetitor];
         }),
       );
-      if (unique.size < 3 || [...unique.keys()].some((origin) => !allowedOrigins.has(origin))) {
+      const competitors = [...unique.values()].slice(0, MAX_COMPETITORS);
+      if (
+        competitors.length < MIN_COMPETITORS ||
+        competitors.some((item) => {
+          const origin = originOf(item.websiteUrl);
+          return (
+            !origin ||
+            !isCompetitorOrigin(origin) ||
+            !allowedOrigins.has(origin) ||
+            !item.sourceUrl ||
+            originOf(item.sourceUrl) !== origin
+          );
+        })
+      ) {
         throw new AppError(
-          'Competitor discovery lacked three distinct sourced websites',
+          'Competitor discovery lacked two distinct sourced websites',
           422,
           'INSUFFICIENT_EVIDENCE',
         );
       }
 
-      const competitors = [...unique.values()];
+      const verified = await Promise.all(
+        competitors.map(async (competitor) => {
+          const page = await this.competitorZenRows.fetchPage(competitor.websiteUrl);
+          if (!page) return { competitor, page: false };
+          return {
+            competitor: {
+              ...competitor,
+              description: page.text
+                ? `${competitor.description} Official site excerpt: ${page.text.slice(0, 240)}`.slice(
+                    0,
+                    1000,
+                  )
+                : competitor.description,
+              sourceUrl: page.url,
+            },
+            page: true,
+          };
+        }),
+      );
+      const sourcedCompetitors = verified.map((item) => item.competitor);
+      const officialSites = verified.filter((item) => item.page).length;
+
       const createdAt = new Date();
-      const result = { competitors, generatedAt: createdAt.toISOString() };
-      await this.repository.saveCompetitors(id, competitors, createdAt);
+      const result = { competitors: sourcedCompetitors, generatedAt: createdAt.toISOString() };
+      await this.repository.saveCompetitors(id, sourcedCompetitors, createdAt);
       await this.runs.complete(trace.runId, toJson(result));
       await this.events.publish(trace, 'result', 'Stored competitors for Shark Tank startup', {
         startupId: id,
-        count: competitors.length,
+        count: sourcedCompetitors.length,
+        officialSites,
       });
       return result;
     } catch (error) {
       await this.runs.fail(trace.runId).catch(() => undefined);
       throw error;
     }
+  }
+
+  competitorStatus() {
+    return this.repository.competitorStatus();
+  }
+
+  async runCompetitorBatch({
+    limit = 10,
+    force = false,
+  }: { limit?: number; force?: boolean } = {}) {
+    const candidates = await this.repository.listCompetitorCandidates(limit, force);
+    const results: Array<{
+      startupId: string;
+      status: 'discovered' | 'failed';
+      generatedAt: string | null;
+      error: string | null;
+    }> = [];
+
+    for (const [index, candidate] of candidates.entries()) {
+      if (index > 0) await delay(BATCH_DELAY_MS);
+      try {
+        const record = await this.discoverCompetitors(candidate.id, force);
+        results.push({
+          startupId: candidate.id,
+          status: 'discovered',
+          generatedAt: record.generatedAt,
+          error: null,
+        });
+      } catch (error) {
+        const message =
+          error instanceof Error ? error.message : 'Unknown competitor discovery error';
+        await this.repository.recordCompetitorFailure(candidate.id, message);
+        results.push({
+          startupId: candidate.id,
+          status: 'failed',
+          generatedAt: null,
+          error: message,
+        });
+      }
+    }
+
+    return {
+      processed: results.length,
+      discovered: results.filter((result) => result.status === 'discovered').length,
+      failed: results.filter((result) => result.status === 'failed').length,
+      results,
+    };
   }
 
   async researchScenario(id: string, force = false) {

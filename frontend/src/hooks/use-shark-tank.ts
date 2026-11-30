@@ -41,10 +41,32 @@ export function useSharkTankStartup(id: string | null) {
 export function useDiscoverSharkTankCompetitors() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => apiClient.discoverSharkTankCompetitors(id),
+    mutationFn: ({ id, force = false }: { id: string; force?: boolean }) =>
+      apiClient.discoverSharkTankCompetitors(id, force),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: [...sharkTankKey, 'startup'] });
       void client.invalidateQueries({ queryKey: [...sharkTankKey, 'startups'] });
+    },
+  });
+}
+
+export function useSharkTankCompetitorStatus() {
+  return useQuery({
+    queryKey: [...sharkTankKey, 'competitors', 'status'],
+    queryFn: () => apiClient.sharkTankCompetitorStatus(),
+    ...staticQuery,
+  });
+}
+
+export function useRunSharkTankCompetitorBatch() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ limit = 10, force = false }: { limit?: number; force?: boolean } = {}) =>
+      apiClient.runSharkTankCompetitorBatch(limit, force),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: [...sharkTankKey, 'startup'] });
+      void client.invalidateQueries({ queryKey: [...sharkTankKey, 'startups'] });
+      void client.invalidateQueries({ queryKey: [...sharkTankKey, 'competitors', 'status'] });
     },
   });
 }
@@ -57,6 +79,40 @@ export function useResearchSharkTankScenario() {
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: [...sharkTankKey, 'startup'] });
       void client.invalidateQueries({ queryKey: [...sharkTankKey, 'startups'] });
+    },
+  });
+}
+
+export function useSharkTankEnrichmentStatus() {
+  return useQuery({
+    queryKey: [...sharkTankKey, 'enrichment', 'status'],
+    queryFn: () => apiClient.sharkTankEnrichmentStatus(),
+    ...staticQuery,
+  });
+}
+
+export function useEnrichSharkTankStartup() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, force = false }: { id: string; force?: boolean }) =>
+      apiClient.enrichSharkTankStartup(id, force),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: [...sharkTankKey, 'startup'] });
+      void client.invalidateQueries({ queryKey: [...sharkTankKey, 'startups'] });
+      void client.invalidateQueries({ queryKey: [...sharkTankKey, 'enrichment', 'status'] });
+    },
+  });
+}
+
+export function useRunSharkTankEnrichmentBatch() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ limit = 10, force = false }: { limit?: number; force?: boolean } = {}) =>
+      apiClient.runSharkTankEnrichmentBatch(limit, force),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: [...sharkTankKey, 'startup'] });
+      void client.invalidateQueries({ queryKey: [...sharkTankKey, 'startups'] });
+      void client.invalidateQueries({ queryKey: [...sharkTankKey, 'enrichment', 'status'] });
     },
   });
 }

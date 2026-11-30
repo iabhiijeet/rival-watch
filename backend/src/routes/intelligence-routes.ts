@@ -60,6 +60,8 @@ export function createIntelligenceRouter(runtime: Runtime, demoEnabled: boolean)
   router.post('/shark-tank/startups/:id/enrich', ...sharkTank.enrich);
   router.get('/shark-tank/enrichment/status', ...sharkTank.enrichmentStatus);
   router.post('/shark-tank/enrichment/run', ...sharkTank.enrichBatch);
+  router.get('/shark-tank/competitors/status', ...sharkTank.competitorStatus);
+  router.post('/shark-tank/competitors/run', ...sharkTank.competitorBatch);
   router.post('/demo/simulate-change', ...intelligence.demo);
   router.post('/demo/seed-history', ...intelligence.seedDemo);
   return router;

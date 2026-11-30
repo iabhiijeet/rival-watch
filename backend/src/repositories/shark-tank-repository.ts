@@ -1,7 +1,6 @@
 import { z } from 'zod';
 
-import type { Prisma } from '../generated/prisma/client.js';
-import { type PrismaClient } from '../generated/prisma/client.js';
+import { Prisma, type PrismaClient } from '../generated/prisma/client.js';
 import {
   sharkInvestorSchema,
   type SharkTankEnrichment,
@@ -18,6 +17,21 @@ import { databaseJson, toDto, toJson } from './serialize.js';
 
 const investorListSchema = z.array(sharkInvestorSchema);
 const competitorListSchema = z.array(startupCompetitorSchema);
+const MAX_COMPETITORS = 3;
+const COMPETITOR_CACHE_MS = 7 * 24 * 60 * 60 * 1000;
+
+function pendingCompetitorWhere(force: boolean): Prisma.SharkTankStartupWhereInput {
+  if (force) return {};
+  return {
+    OR: [
+      { discoveredCompetitors: { equals: Prisma.AnyNull } },
+      { discoveredCompetitors: { equals: [] } },
+      { competitorsGeneratedAt: null },
+      { competitorsGeneratedAt: { lt: new Date(Date.now() - COMPETITOR_CACHE_MS) } },
+    ],
+    competitorAttempts: { lt: 5 },
+  };
+}
 
 function toStartup(row: unknown): SharkTankStartup {
   const raw = row as Record<string, unknown>;
@@ -129,8 +143,12 @@ export class SharkTankRepository {
     await this.db.sharkTankStartup.update({
       where: { id },
       data: {
-        discoveredCompetitors: databaseJson(toJson(competitors)) as Prisma.InputJsonValue,
+        discoveredCompetitors: databaseJson(
+          toJson(competitors.slice(0, MAX_COMPETITORS)),
+        ) as Prisma.InputJsonValue,
         competitorsGeneratedAt: generatedAt,
+        competitorAttempts: 0,
+        competitorLastError: null,
       },
     });
   }
@@ -204,5 +222,38 @@ export class SharkTankRepository {
       }),
     ]);
     return { total, enriched, failed, pending: total - enriched - failed };
+  }
+
+  async listCompetitorCandidates(limit: number, force: boolean) {
+    return this.db.sharkTankStartup.findMany({
+      where: pendingCompetitorWhere(force),
+      orderBy: [{ season: 'desc' }, { pitchNumber: 'asc' }],
+      take: limit,
+      select: { id: true, startupName: true },
+    });
+  }
+
+  async competitorStatus() {
+    const [total, withCompetitors, pending] = await Promise.all([
+      this.db.sharkTankStartup.count(),
+      this.db.sharkTankStartup.count({
+        where: {
+          discoveredCompetitors: { not: Prisma.AnyNull },
+          NOT: { discoveredCompetitors: { equals: [] } },
+        },
+      }),
+      this.db.sharkTankStartup.count({ where: pendingCompetitorWhere(false) }),
+    ]);
+    return { total, withCompetitors, pending };
+  }
+
+  async recordCompetitorFailure(id: string, message: string) {
+    await this.db.sharkTankStartup.update({
+      where: { id },
+      data: {
+        competitorAttempts: { increment: 1 },
+        competitorLastError: message.slice(0, 2000),
+      },
+    });
   }
 }

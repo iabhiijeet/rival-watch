@@ -6,6 +6,8 @@ import { MockContextGateway } from '../integrations/context-dev/mock-gateway.js'
 import { ScreenshotStorage } from '../integrations/context-dev/screenshot-storage.js';
 import { SdkContextGateway } from '../integrations/context-dev/sdk-gateway.js';
 import { SlackNotifier } from '../integrations/slack-notifier.js';
+import { ZenRowsGateway } from '../integrations/zenrows/zenrows-gateway.js';
+import { ZenRowsService } from '../integrations/zenrows/zenrows-service.js';
 import { LlmService } from '../llm/llm-service.js';
 import { seedDemo } from '../repositories/demo-seed.js';
 import { createRepositories } from '../repositories/index.js';
@@ -30,6 +32,32 @@ import { AppError } from '../utils/app-error.js';
 import { createDatabase } from './database.js';
 import type { ApiConfig } from './env.js';
 
+const DB_INIT_ATTEMPTS = 4;
+
+function delay(ms: number) {
+  return new Promise<void>((resolve) => setTimeout(resolve, ms));
+}
+
+function isTransientDbError(error: unknown) {
+  const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : '';
+  const message = error instanceof Error ? error.message : String(error);
+  return /EAI_AGAIN|ETIMEDOUT|ECONNRESET|EPIPE|P1001/.test(`${code} ${message}`);
+}
+
+async function withDbRetry<T>(work: () => Promise<T>) {
+  let lastError: unknown;
+  for (let attempt = 1; attempt <= DB_INIT_ATTEMPTS; attempt += 1) {
+    try {
+      return await work();
+    } catch (error) {
+      lastError = error;
+      if (!isTransientDbError(error) || attempt === DB_INIT_ATTEMPTS) throw error;
+      await delay(500 * 2 ** (attempt - 1));
+    }
+  }
+  throw lastError;
+}
+
 export function createRuntime(config: ApiConfig) {
   const db = createDatabase(config.DATABASE_URL);
   const repositories = createRepositories(db);
@@ -41,14 +69,33 @@ export function createRuntime(config: ApiConfig) {
         return page ? ((await repositories.snapshots.latest(page.id))?.content ?? null) : null;
       })
     : null;
-  const context = new ContextService(
-    config,
-    mockGateway ?? new SdkContextGateway(config),
-    repositories,
-    screenshots,
-    events,
-  );
   const llm = new LlmService(config, events);
+  const zenRowsOptions = {
+    jsRender: config.ZENROWS_JS_RENDER,
+    timeoutMs: config.ZENROWS_TIMEOUT_MS,
+  };
+  const hasZenRows = Boolean(
+    config.ZENROWS_API_KEY || config.ZENROWS_PROFILE_API_KEY || config.ZENROWS_COMPETITOR_API_KEY,
+  );
+  const agentZenRows = new ZenRowsService(config.ZENROWS_API_KEY, zenRowsOptions);
+  const profileZenRows = new ZenRowsService(config.ZENROWS_PROFILE_API_KEY, zenRowsOptions);
+  const competitorZenRows = new ZenRowsService(config.ZENROWS_COMPETITOR_API_KEY, zenRowsOptions);
+  const sdkGateway = config.CONTEXT_DEV_API_KEY ? new SdkContextGateway(config) : undefined;
+  // ZenRows is preferred for agent web research. When no ZenRows key is
+  // configured, Context.dev is used for all agent work (including its own
+  // answer synthesis), so research still works without LLM credits.
+  const agentGateway = mockGateway
+    ? mockGateway
+    : hasZenRows
+      ? new ZenRowsGateway(agentZenRows, llm, events, config, sdkGateway)
+      : sdkGateway;
+  if (!agentGateway)
+    throw new AppError(
+      'No web research gateway configured: set ZENROWS_API_KEY or CONTEXT_DEV_API_KEY',
+      500,
+      'RESEARCH_GATEWAY_MISSING',
+    );
+  const context = new ContextService(config, agentGateway, repositories, screenshots, events);
   const classifier = new ClassificationService(llm);
   const notifier = new SlackNotifier(config.SLACK_WEBHOOK_URL);
   const monitoring = new MonitoringService(config, context, repositories.pages);
@@ -80,6 +127,7 @@ export function createRuntime(config: ApiConfig) {
     context,
     llm,
     events,
+    competitorZenRows,
   );
   const sharkTankEnrichment = new SharkTankEnrichmentService(
     repositories.sharkTank,
@@ -87,6 +135,7 @@ export function createRuntime(config: ApiConfig) {
     context,
     llm,
     events,
+    profileZenRows,
   );
   const intelligence = new IntelligenceService(repositories, jobs, chat, monitoring, events);
   const webhooks = new WebhookService(config, repositories.pages, jobs);
@@ -164,9 +213,10 @@ export function createRuntime(config: ApiConfig) {
       await db.$connect();
       // Prisma's pg adapter can fail to start its first transaction on a cold pool
       // connection. A trivial query warms it before the scheduler or requests use one.
-      await db.$queryRaw`select 1`;
-      await importSharkTankStartups(db);
-      await backfillSharkTankIdeaCategories(db);
+      // Bounded retries also absorb brief DNS/DNeon cold-start failures.
+      await withDbRetry(() => db.$queryRaw`select 1`);
+      await withDbRetry(() => importSharkTankStartups(db));
+      await withDbRetry(() => backfillSharkTankIdeaCategories(db));
       if (config.DEMO_MODE) await seedDemo(db, config.API_PUBLIC_URL);
       await repositories.cache.prune();
       await jobs.start();

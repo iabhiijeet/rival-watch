@@ -86,7 +86,8 @@ at both boundaries.
 10. Open **Shark Tank** to browse all 702 pitched startups by industry and auto-classified idea
     tags, with pagination, search, season, deal filters, and clickable category chips. Click a startup
     for on-show terms, **Research current status** for sourced valuation/status evidence, and **Find
-    competitors** for live alternatives. Both research actions cache for seven days.
+    competitors** for two to three sourced live alternatives. Both research actions cache for seven
+    days.
 
 **Seed demo history** is idempotent and preserves existing data. To see that history, select
 **RivalWatch Demo** in the company selector. The theme button toggles dark mode. Every data view
@@ -205,7 +206,9 @@ flowchart LR
 | GET                | `/shark-tank/summary`                  | Startup, deal, season, industry, and idea-tag counts           |
 | GET                | `/shark-tank/startups`                 | Filtered/paginated startups from the public dataset            |
 | GET                | `/shark-tank/startups/:id`             | One startup with terms, categories, and saved research         |
-| POST               | `/shark-tank/startups/:id/competitors` | Live sourced competitor discovery (cached 7 days)              |
+| POST               | `/shark-tank/startups/:id/competitors` | Live 2–3 sourced competitor discovery (cached 7 days)          |
+| GET                | `/shark-tank/competitors/status`       | Total, with-competitors, and pending discovery counts          |
+| POST               | `/shark-tank/competitors/run`          | `{ limit?, force? }`; resumable batch competitor discovery     |
 | POST               | `/shark-tank/startups/:id/scenario`    | `{ force? }`; sourced current status/valuation (cached 7 days) |
 | GET                | `/shark-tank/startups/:id/enrichment`  | Stored full public-source company profile                      |
 | POST               | `/shark-tank/startups/:id/enrich`      | `{ force? }`; research and persist one full profile            |
@@ -259,25 +262,32 @@ least one tag. Fresh imports tag new rows; `db:backfill-shark-tank` tags rows im
 taxonomy existed, and startup also backfills untagged rows.
 
 `/shark-tank/startups` accepts `season`, `industry`, `ideaCategory`, `fundedOnly`, `search`, `limit`
-(1–100), and `offset`. Competitor discovery calls the configured LLM with live Context.dev search
-evidence. If both LLM providers are unavailable, it falls back to Context.dev's research answer with
-source URLs, then to unranked search results. Current-scenario research uses Context.dev's research
-answer first, then the LLM if that answer is unavailable, and finally a conservative summary built
-from live search evidence if both are unavailable. It records operating status, reported valuation,
-valuation date, latest funding, scale, and source links. No valuation is estimated: a missing public
-figure stays `null` and renders as "Not publicly reported". Both research results are persisted for
-seven days, and `{ "force": true }` refreshes a cached scenario. Research consumes paid Context.dev
-credits and may consume LLM tokens, so it runs on demand from the detail view rather than for all
-702 startups at once.
+(1–100), and `offset`. Competitor discovery returns two to three distinct competitors, stores at most
+three, and only accepts official brand website origins backed by a live ZenRows-sourced URL;
+forums, listicles, and review or aggregator pages are excluded. It never invents a competitor or
+fact. It calls the configured LLM with live ZenRows search evidence. If both LLM
+providers are unavailable, competitor discovery fails closed rather than storing unranked candidates;
+current-scenario research and profiles still fall back to a conservative summary built from live
+search evidence. It records operating status, reported valuation, valuation date, latest funding,
+scale, and source links. No valuation is estimated: a missing public figure stays
+`null` and renders as "Not publicly reported". Both research results are persisted for seven days;
+`{ "force": true }` refreshes a cached scenario or competitor list, and both batch endpoints accept
+`force` to refresh cached rows. Competitor batches process startups whose list is missing or older
+than seven days
+sequentially with a short delay, record per-startup failures, and are resumable with
+`npm --prefix backend run db:discover-shark-tank-competitors 10` (append `--force` to refresh every
+row). Agent web research prefers ZenRows and falls back to Context.dev when no ZenRows key is
+configured; research consumes paid provider credits and may consume LLM tokens, so it runs on demand
+or in bounded batches rather than for all 702 startups at once.
 
 Full company profiles are stored in the `SharkTankEnrichment` table and returned on the startup
 detail response. Each profile captures founders and roles, founding year, headquarters, company and
 business-model descriptions, products, operating status, reported valuation and date, latest
 funding, revenue or scale, employees, customers, milestones, funding rounds with investors, pitch
-summary, notes, and source URLs. The enrichment pipeline performs one live Context.dev search, asks
-Context.dev for structured JSON, falls back to LLM structured output, and finally stores a
-conservative profile built only from search evidence. It never infers founders, valuations, funding
-amounts, or investors: unreported fields stay `null`. Profiles are cached for seven days;
+summary, notes, and source URLs. The enrichment pipeline performs a live web search through the
+configured research gateway (ZenRows, or Context.dev as fallback), asks for structured output, and
+finally stores a conservative profile built only from search evidence. It never infers founders, valuations, funding amounts, or investors: unreported
+fields stay `null`. Profiles are cached for seven days;
 `{ "force": true }` refreshes one or a batch of profiles. Batch runs process pending rows first,
 stop after five failed attempts per startup, and are resumable with
 `npm --prefix backend run db:enrich-shark-tank 10` (append `--force` to refresh). A 10-startup pilot
@@ -298,7 +308,11 @@ screenshots, logs, and dependency stores are ignored by Git.
 | `LLM_MAX_ATTEMPTS`, `LLM_RETRY_BASE_MS`     | 3 attempts per provider; 250 ms exponential base                |
 | `LLM_TIMEOUT_MS`                            | 30,000 ms per model invocation                                  |
 | `NVIDIA_BASE_URL`                           | `https://integrate.api.nvidia.com/v1`                           |
-| `CONTEXT_DEV_API_KEY`                       | Official SDK key; required with `MOCK_CONTEXT=false`            |
+| `CONTEXT_DEV_API_KEY`                       | Optional SDK key for monitor lifecycle only                      |
+| `ZENROWS_PROFILE_API_KEY`                   | Company profile page fetches; falls back to `ZENROWS_API_KEY`    |
+| `ZENROWS_COMPETITOR_API_KEY`                | Competitor page verification; falls back to `ZENROWS_API_KEY`    |
+| `ZENROWS_API_KEY`                           | Agent search/fetch key; legacy `Zenrow_api` is accepted          |
+| `ZENROWS_JS_RENDER`, `ZENROWS_TIMEOUT_MS`   | Optional JS rendering and fetch timeout; defaults `false`, `20000` |
 | `CONTEXT_WEBHOOK_URL`                       | HTTPS callback base for live monitor creation                   |
 | `CONTEXT_WEBHOOK_SECRET`                    | Optional signing secret for externally provisioned monitors     |
 | `SCRAPE_CACHE_TTL_MS`                       | 300,000 ms; manual and webhook checks bypass cache              |
@@ -312,11 +326,11 @@ screenshots, logs, and dependency stores are ignored by Git.
 For live operation, set `NODE_ENV=production` (which forces all three flags to `false` and rejects
 explicit mock/demo overrides), then configure credentials. In development set `DEMO_MODE=false` and
 disable the relevant mocks.
-Keep `MOCK_LLM=true` if only Context.dev credentials are available: web data is live, while
+Keep `MOCK_LLM=true` if only ZenRows credentials are available: web data is live, while
 classification and strategy remain deterministic demo reasoning. With `MOCK_LLM=false`, both
 Mistral and NVIDIA keys are required for provider failover; provider HTTP failures are retried and
-the alternate provider is attempted. Shark Tank competitor discovery additionally falls back to
-Context.dev research when both LLM providers fail. Set `DATABASE_URL` to a separate PostgreSQL
+the alternate provider is attempted. Shark Tank competitor discovery needs a working LLM provider
+because it fails closed when ranking is unavailable. Set `DATABASE_URL` to a separate PostgreSQL
 database to keep real observations apart from fixture history, then run
 `npm --prefix backend run db:migrate` and restart.
 Live monitors are created during onboarding only when a callback URL is configured, or explicitly
@@ -368,24 +382,25 @@ matching project folder.
 
 Backend scripts (`npm --prefix backend run <script>`):
 
-| Command                     | Purpose                                                   |
-| --------------------------- | --------------------------------------------------------- |
-| `dev`                       | Watch and run the API                                     |
-| `build`                     | Generate Prisma Client and compile to `dist/`             |
-| `start`                     | Run the compiled server (`dist/server.js`)                |
-| `typecheck`                 | Strict app and Prisma tooling checks                      |
-| `test`, `test:watch`        | Vitest unit and optional PostgreSQL integration tests     |
-| `db:setup`                  | Generate the client and apply migrations (run explicitly) |
-| `db:generate`, `db:migrate` | Client and committed migrations                           |
-| `db:seed`                   | Idempotent demo seed                                      |
-| `db:import-shark-tank`      | Upsert the bundled 702-row public CSV                     |
-| `db:backfill-shark-tank`    | Tag already-imported startups with idea categories        |
-| `db:enrich-shark-tank`      | Research and persist full profiles in bounded batches     |
-| `db:clear-demo`             | Remove the synthetic demo workspace and related rows      |
-| `smoke`                     | HTTP and live SSE smoke test against the running mock API |
-| `verify:context`            | Bounded live Context.dev capture                          |
-| `lint`, `lint:fix`          | ESLint over the backend                                   |
-| `format`, `format:check`    | Prettier write/check for the backend                      |
+| Command                              | Purpose                                                      |
+| ------------------------------------ | ------------------------------------------------------------ |
+| `dev`                                | Watch and run the API                                        |
+| `build`                              | Generate Prisma Client and compile to `dist/`                |
+| `start`                              | Run the compiled server (`dist/server.js`)                   |
+| `typecheck`                          | Strict app and Prisma tooling checks                         |
+| `test`, `test:watch`                 | Vitest unit and optional PostgreSQL integration tests        |
+| `db:setup`                           | Generate the client and apply migrations (run explicitly)    |
+| `db:generate`, `db:migrate`          | Client and committed migrations                              |
+| `db:seed`                            | Idempotent demo seed                                         |
+| `db:import-shark-tank`               | Upsert the bundled 702-row public CSV                        |
+| `db:backfill-shark-tank`             | Tag already-imported startups with idea categories           |
+| `db:enrich-shark-tank`               | Research and persist full profiles in bounded batches        |
+| `db:discover-shark-tank-competitors` | Discover and persist 2–3 sourced competitors in bounded runs |
+| `db:clear-demo`                      | Remove the synthetic demo workspace and related rows         |
+| `smoke`                              | HTTP and live SSE smoke test against the running mock API    |
+| `verify:context`                     | Bounded live Context.dev capture                             |
+| `lint`, `lint:fix`                   | ESLint over the backend                                      |
+| `format`, `format:check`             | Prettier write/check for the backend                         |
 
 Frontend scripts (`npm --prefix frontend run <script>`):
 

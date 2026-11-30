@@ -10,6 +10,25 @@ describe('API environment', () => {
     expect(config.NVIDIA_API_KEY).toBeUndefined();
   });
 
+  it('accepts the legacy ZenRows key name and js render setting', () => {
+    const config = parseEnv({ Zenrow_api: 'zenrows-key', ZENROWS_JS_RENDER: 'true' });
+    expect(config.ZENROWS_API_KEY).toBe('zenrows-key');
+    expect(config.ZENROWS_PROFILE_API_KEY).toBe('zenrows-key');
+    expect(config.ZENROWS_COMPETITOR_API_KEY).toBe('zenrows-key');
+    expect(config.ZENROWS_JS_RENDER).toBe(true);
+    expect(config.ZENROWS_TIMEOUT_MS).toBe(20_000);
+  });
+
+  it('keeps separate ZenRows keys for profiles and competitors', () => {
+    const config = parseEnv({
+      ZENROWS_PROFILE_API_KEY: 'profile-key',
+      ZENROWS_COMPETITOR_API_KEY: 'competitor-key',
+    });
+    expect(config.ZENROWS_PROFILE_API_KEY).toBe('profile-key');
+    expect(config.ZENROWS_COMPETITOR_API_KEY).toBe('competitor-key');
+    expect(config.ZENROWS_API_KEY).toBe('profile-key');
+  });
+
   it('reports invalid origins and ports with variable names', () => {
     expect(() => parseEnv({ CORS_ORIGINS: '*' })).toThrow(/CORS_ORIGINS/);
     expect(() => parseEnv({ PORT: '0' })).toThrow(/PORT/);

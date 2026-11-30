@@ -263,6 +263,8 @@ model SharkTankStartup {
   allGuestNames         String?
   discoveredCompetitors Json?
   competitorsGeneratedAt DateTime?
+  competitorAttempts    Int       @default(0)
+  competitorLastError   String?
   currentScenario       Json?
   currentScenarioGeneratedAt DateTime?
   enrichment            SharkTankEnrichment?
