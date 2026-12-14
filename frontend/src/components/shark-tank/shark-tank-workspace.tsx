@@ -13,6 +13,7 @@ import {
 import Link from 'next/link';
 import { useState } from 'react';
 
+import { useAuth } from '@/components/layout/auth-provider';
 import { formatAmount, formatPercent, IdeaTags } from '@/components/shark-tank/shark-tank-detail';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -40,6 +41,8 @@ export function SharkTankWorkspace() {
   const [fundedOnly, setFundedOnly] = useState(false);
   const [limit, setLimit] = useState(50);
   const [offset, setOffset] = useState(0);
+  const { status } = useAuth();
+  const canResearch = status === 'authenticated';
 
   const summary = useSharkTankSummary();
   const input: SharkTankQuery = {
@@ -52,9 +55,9 @@ export function SharkTankWorkspace() {
     ...(search ? { search } : {}),
   };
   const list = useSharkTankStartups(input);
-  const enrichmentStatus = useSharkTankEnrichmentStatus();
+  const enrichmentStatus = useSharkTankEnrichmentStatus(canResearch);
   const batch = useRunSharkTankEnrichmentBatch();
-  const competitorStatus = useSharkTankCompetitorStatus();
+  const competitorStatus = useSharkTankCompetitorStatus(canResearch);
   const competitorBatch = useRunSharkTankCompetitorBatch();
 
   const rows = list.data?.data ?? [];
@@ -104,58 +107,79 @@ export function SharkTankWorkspace() {
         ))}
       </div>
 
-      <Card className="flex flex-wrap items-center justify-between gap-4 p-5">
-        <div>
-          <p className="flex items-center gap-2 text-xs font-medium">
-            <Sparkles aria-hidden="true" className="size-3.5 text-primary" />
-            Company profile coverage
-          </p>
-          <p className="mt-2 text-sm text-muted-foreground">
-            {enrichmentStatus.data
-              ? `${enrichmentStatus.data.enriched} of ${enrichmentStatus.data.total} profiles stored · ${enrichmentStatus.data.pending} pending`
-              : 'Loading profile coverage…'}
-          </p>
-          {batch.isError && (
-            <p className="mt-1 text-xs text-destructive">{errorMessage(batch.error)}</p>
-          )}
-        </div>
-        <Button
-          size="sm"
-          disabled={batch.isPending || (enrichmentStatus.data?.pending ?? 0) === 0}
-          onClick={() => batch.mutate({ limit: 10 })}
-        >
-          <RefreshCw aria-hidden="true" className={batch.isPending ? 'animate-spin' : ''} />
-          {batch.isPending ? 'Enriching…' : 'Enrich next 10'}
-        </Button>
-      </Card>
+      {canResearch ? (
+        <>
+          <Card className="flex flex-wrap items-center justify-between gap-4 p-5">
+            <div>
+              <p className="flex items-center gap-2 text-xs font-medium">
+                <Sparkles aria-hidden="true" className="size-3.5 text-primary" />
+                Company profile coverage
+              </p>
+              <p className="mt-2 text-sm text-muted-foreground">
+                {enrichmentStatus.data
+                  ? `${enrichmentStatus.data.enriched} of ${enrichmentStatus.data.total} profiles stored · ${enrichmentStatus.data.pending} pending`
+                  : 'Loading profile coverage…'}
+              </p>
+              {batch.isError && (
+                <p className="mt-1 text-xs text-destructive">{errorMessage(batch.error)}</p>
+              )}
+            </div>
+            <Button
+              size="sm"
+              disabled={batch.isPending || (enrichmentStatus.data?.pending ?? 0) === 0}
+              onClick={() => batch.mutate({ limit: 10 })}
+            >
+              <RefreshCw aria-hidden="true" className={batch.isPending ? 'animate-spin' : ''} />
+              {batch.isPending ? 'Enriching…' : 'Enrich next 10'}
+            </Button>
+          </Card>
 
-      <Card className="flex flex-wrap items-center justify-between gap-4 p-5">
-        <div>
-          <p className="flex items-center gap-2 text-xs font-medium">
-            <Sparkles aria-hidden="true" className="size-3.5 text-primary" />
-            Competitor coverage
-          </p>
-          <p className="mt-2 text-sm text-muted-foreground">
-            {competitorStatus.data
-              ? `${competitorStatus.data.withCompetitors} of ${competitorStatus.data.total} startups have 2–3 sourced competitors · ${competitorStatus.data.pending} pending`
-              : 'Loading competitor coverage…'}
-          </p>
-          {competitorBatch.isError && (
-            <p className="mt-1 text-xs text-destructive">{errorMessage(competitorBatch.error)}</p>
-          )}
-        </div>
-        <Button
-          size="sm"
-          disabled={competitorBatch.isPending || (competitorStatus.data?.pending ?? 0) === 0}
-          onClick={() => competitorBatch.mutate({ limit: 10 })}
-        >
-          <RefreshCw
-            aria-hidden="true"
-            className={competitorBatch.isPending ? 'animate-spin' : ''}
-          />
-          {competitorBatch.isPending ? 'Researching…' : 'Discover next 10'}
-        </Button>
-      </Card>
+          <Card className="flex flex-wrap items-center justify-between gap-4 p-5">
+            <div>
+              <p className="flex items-center gap-2 text-xs font-medium">
+                <Sparkles aria-hidden="true" className="size-3.5 text-primary" />
+                Competitor coverage
+              </p>
+              <p className="mt-2 text-sm text-muted-foreground">
+                {competitorStatus.data
+                  ? `${competitorStatus.data.withCompetitors} of ${competitorStatus.data.total} startups have 2–3 sourced competitors · ${competitorStatus.data.pending} pending`
+                  : 'Loading competitor coverage…'}
+              </p>
+              {competitorBatch.isError && (
+                <p className="mt-1 text-xs text-destructive">
+                  {errorMessage(competitorBatch.error)}
+                </p>
+              )}
+            </div>
+            <Button
+              size="sm"
+              disabled={competitorBatch.isPending || (competitorStatus.data?.pending ?? 0) === 0}
+              onClick={() => competitorBatch.mutate({ limit: 10 })}
+            >
+              <RefreshCw
+                aria-hidden="true"
+                className={competitorBatch.isPending ? 'animate-spin' : ''}
+              />
+              {competitorBatch.isPending ? 'Researching…' : 'Discover next 10'}
+            </Button>
+          </Card>
+        </>
+      ) : (
+        <Card className="flex flex-wrap items-center justify-between gap-4 p-5">
+          <div>
+            <p className="flex items-center gap-2 text-xs font-medium">
+              <Sparkles aria-hidden="true" className="size-3.5 text-primary" />
+              Unlock live company research
+            </p>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Sign in to run sourced profiles, current scenarios, and competitor discovery.
+            </p>
+          </div>
+          <Button size="sm" asChild>
+            <Link href="/login">Sign in</Link>
+          </Button>
+        </Card>
+      )}
 
       <Card>
         <CardContent className="space-y-4 p-5">

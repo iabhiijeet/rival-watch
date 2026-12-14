@@ -50,10 +50,11 @@ export function useDiscoverSharkTankCompetitors() {
   });
 }
 
-export function useSharkTankCompetitorStatus() {
+export function useSharkTankCompetitorStatus(enabled = true) {
   return useQuery({
     queryKey: [...sharkTankKey, 'competitors', 'status'],
     queryFn: () => apiClient.sharkTankCompetitorStatus(),
+    enabled,
     ...staticQuery,
   });
 }
@@ -83,10 +84,11 @@ export function useResearchSharkTankScenario() {
   });
 }
 
-export function useSharkTankEnrichmentStatus() {
+export function useSharkTankEnrichmentStatus(enabled = true) {
   return useQuery({
     queryKey: [...sharkTankKey, 'enrichment', 'status'],
     queryFn: () => apiClient.sharkTankEnrichmentStatus(),
+    enabled,
     ...staticQuery,
   });
 }

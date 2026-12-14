@@ -3,6 +3,7 @@ export * from './agent-run';
 export * from './alerts';
 export * from './analysis';
 export * from './api';
+export * from './auth';
 export * from './battlecard';
 export * from './change';
 export * from './common';

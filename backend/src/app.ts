@@ -11,8 +11,10 @@ import { logger } from './config/logger.js';
 import { createRuntime, type Runtime } from './config/runtime.js';
 import { createWebhookController } from './controllers/webhook-controller.js';
 import { screenshotDirectory } from './integrations/context-dev/screenshot-storage.js';
+import { optionalAuth } from './middleware/auth.js';
 import { errorHandler } from './middleware/error-handler.js';
 import { requestId } from './middleware/request-id.js';
+import { createAuthRouter } from './routes/auth-routes.js';
 import { createHealthRouter } from './routes/health-routes.js';
 import { createIntelligenceRouter } from './routes/intelligence-routes.js';
 import { AppError } from './utils/app-error.js';
@@ -41,6 +43,7 @@ export function createApp(config: ApiConfig = env, runtime: Runtime = createRunt
   app.use(
     cors({
       origin: config.CORS_ORIGINS,
+      credentials: true,
       exposedHeaders: ['x-request-id'],
     }),
   );
@@ -60,6 +63,8 @@ export function createApp(config: ApiConfig = env, runtime: Runtime = createRunt
     express.static(join(apiDirectory, 'public')),
     express.static(screenshotDirectory),
   );
+  app.use(optionalAuth(runtime.auth));
+  app.use('/auth', createAuthRouter(runtime.auth, config.NODE_ENV === 'production'));
   app.use(createHealthRouter());
   app.use(createIntelligenceRouter(runtime, config.DEMO_MODE));
   app.use((_req, _res, next) => next(new AppError('Route not found', 404, 'NOT_FOUND')));

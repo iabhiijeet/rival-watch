@@ -5,6 +5,8 @@ import {
   alertRulesResponseSchema,
   alertRuleUpdateSchema,
   apiErrorResponseSchema,
+  authMeResponseSchema,
+  authUserResponseSchema,
   battlecardsResponseSchema,
   changesResponseSchema,
   type ChatRequest,
@@ -16,6 +18,7 @@ import {
   competitorSchema,
   healthResponseSchema,
   insightsResponseSchema,
+  loginRequestSchema,
   notificationsResponseSchema,
   onboardingConfirmSchema,
   onboardingRequestSchema,
@@ -31,6 +34,7 @@ import {
   sharkTankScenarioResponseSchema,
   sharkTankStartupResponseSchema,
   sharkTankSummaryResponseSchema,
+  signupRequestSchema,
   snapshotsResponseSchema,
   trackedPagesResponseSchema,
   unreadCountResponseSchema,
@@ -53,6 +57,15 @@ export class ApiClientError extends Error {
   }
 }
 
+/** Auth endpoints must be able to answer 401 without causing a navigation loop. */
+function redirectOnUnauthorized(path: string) {
+  if (path.startsWith('/auth/') || typeof window === 'undefined') return;
+  const next = `${window.location.pathname}${window.location.search}`;
+  const loginUrl = new URL('/login', window.location.origin);
+  loginUrl.searchParams.set('next', next);
+  window.location.assign(loginUrl.toString());
+}
+
 export async function apiRequest<T>(
   path: string,
   schema: z.ZodType<T>,
@@ -67,7 +80,13 @@ export async function apiRequest<T>(
 
   let response: Response;
   try {
-    response = await fetch(url, { ...options, headers, signal, cache: 'no-store' });
+    response = await fetch(url, {
+      ...options,
+      headers,
+      signal,
+      cache: 'no-store',
+      credentials: 'include',
+    });
   } catch (error) {
     if (options.signal?.aborted) throw error;
     throw new ApiClientError(
@@ -79,6 +98,7 @@ export async function apiRequest<T>(
 
   const body: unknown = await response.json().catch(() => undefined);
   if (!response.ok) {
+    if (response.status === 401) redirectOnUnauthorized(path);
     const parsed = apiErrorResponseSchema.safeParse(body);
     throw new ApiClientError(
       parsed.success ? parsed.data.error.message : `API request failed (${response.status})`,
@@ -131,8 +151,10 @@ export async function apiNoContent(path: string, options: RequestInit) {
     headers,
     signal: AbortSignal.timeout(5_000),
     cache: 'no-store',
+    credentials: 'include',
   });
   if (response.ok) return;
+  if (response.status === 401) redirectOnUnauthorized(path);
   const body: unknown = await response.json().catch(() => undefined);
   const parsed = apiErrorResponseSchema.safeParse(body);
   throw new ApiClientError(
@@ -147,6 +169,16 @@ export const apiBaseUrl = env.NEXT_PUBLIC_API_URL.replace(/\/$/, '');
 export const apiClient = {
   health: (signal?: AbortSignal) =>
     apiRequest('/health', healthResponseSchema, signal ? { signal } : {}),
+  authMe: () => apiRequest('/auth/me', authMeResponseSchema).then((r) => r.data),
+  signup: (input: z.input<typeof signupRequestSchema>) =>
+    apiRequest('/auth/signup', authUserResponseSchema, json(signupRequestSchema.parse(input))).then(
+      (r) => r.data,
+    ),
+  login: (input: z.input<typeof loginRequestSchema>) =>
+    apiRequest('/auth/login', authUserResponseSchema, json(loginRequestSchema.parse(input))).then(
+      (r) => r.data,
+    ),
+  logout: () => apiNoContent('/auth/logout', { method: 'POST' }),
   companies: () => apiRequest('/companies', companiesResponseSchema).then((r) => r.data),
   competitors: () =>
     apiRequest(
@@ -310,8 +342,10 @@ export async function streamChat(
     ...json(chatRequestSchema.parse(request)),
     headers: { Accept: 'text/event-stream', 'Content-Type': 'application/json' },
     signal: AbortSignal.any([signal, AbortSignal.timeout(180_000)]),
+    credentials: 'include',
   });
   if (!response.ok || !response.body) {
+    if (response.status === 401) redirectOnUnauthorized('/chat');
     const body: unknown = await response.json().catch(() => null);
     const error = apiErrorResponseSchema.safeParse(body);
     throw new Error(

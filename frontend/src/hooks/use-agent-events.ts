@@ -20,7 +20,7 @@ export function useAgentEvents(runId?: string) {
         ...(runId ? { runId } : {}),
         ...(lastEventId ? { after: lastEventId } : {}),
       });
-      source = new EventSource(`${apiBaseUrl}/events?${query}`);
+      source = new EventSource(`${apiBaseUrl}/events?${query}`, { withCredentials: true });
       source.onopen = () => {
         if (!disposed) {
           setConnection('connected');

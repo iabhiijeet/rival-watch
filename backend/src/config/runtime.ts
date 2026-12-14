@@ -17,6 +17,7 @@ import {
   importSharkTankStartups,
 } from '../repositories/shark-tank-import.js';
 import { AlertService } from '../services/alert-service.js';
+import { AuthService } from '../services/auth-service.js';
 import { ClassificationService } from '../services/classification-service.js';
 import { AgentEventBus } from '../services/event-bus.js';
 import { EventStreamService } from '../services/event-stream-service.js';
@@ -60,6 +61,7 @@ async function withDbRetry<T>(work: () => Promise<T>) {
 
 export function createRuntime(config: ApiConfig) {
   const db = createDatabase(config.DATABASE_URL);
+  const auth = new AuthService(db);
   const repositories = createRepositories(db);
   const events = new AgentEventBus(repositories.events);
   const screenshots = new ScreenshotStorage(config.API_PUBLIC_URL);
@@ -196,6 +198,7 @@ export function createRuntime(config: ApiConfig) {
 
   return {
     db,
+    auth,
     repositories,
     events,
     context,

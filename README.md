@@ -84,10 +84,11 @@ at both boundaries.
 9. On a competitor's tracked-page list, set **Auto-check** to hourly, 6-hourly, 12-hourly, daily, or
    off. The backend scheduler enqueues real analysis runs for due pages.
 10. Open **Shark Tank** to browse all 702 pitched startups by industry and auto-classified idea
-    tags, with pagination, search, season, deal filters, and clickable category chips. Click a startup
-    for on-show terms, **Research current status** for sourced valuation/status evidence, and **Find
-    competitors** for two to three sourced live alternatives. Both research actions cache for seven
-    days.
+    tags, with pagination, search, season, deal filters, and clickable category chips. Guests can open
+    startup details for on-show terms only. Create an account or sign in to unlock **Research current
+    status** for sourced valuation/status evidence, **Find competitors** for two to three sourced
+    live alternatives, company profiles, and the full RivalWatch workspace. Research actions cache
+    for seven days.
 
 **Seed demo history** is idempotent and preserves existing data. To see that history, select
 **RivalWatch Demo** in the company selector. The theme button toggles dark mode. Every data view
@@ -179,6 +180,10 @@ flowchart LR
 | Method             | Path                                   | Behavior                                                       |
 | ------------------ | -------------------------------------- | -------------------------------------------------------------- |
 | GET                | `/health`                              | Process liveness                                               |
+| POST               | `/auth/signup`                         | Create an account and set an HTTP-only session cookie          |
+| POST               | `/auth/login`                          | Sign in and set an HTTP-only session cookie                    |
+| GET                | `/auth/me`                             | Current user, or `null` for a guest                             |
+| POST               | `/auth/logout`                         | Revoke the current session                                     |
 | GET                | `/companies`                           | Discover company IDs                                           |
 | POST               | `/onboarding/start`                    | Queue onboarding from `{ websiteUrl }`                         |
 | GET, POST          | `/competitors`                         | List or create competitors                                     |
@@ -203,9 +208,9 @@ flowchart LR
 | GET, POST          | `/schedules`                           | List or upsert a page check cadence                            |
 | DELETE             | `/schedules/:id`                       | Remove a check schedule                                        |
 | GET                | `/insights`                            | Aggregated changes, severity mix, top competitors              |
-| GET                | `/shark-tank/summary`                  | Startup, deal, season, industry, and idea-tag counts           |
-| GET                | `/shark-tank/startups`                 | Filtered/paginated startups from the public dataset            |
-| GET                | `/shark-tank/startups/:id`             | One startup with terms, categories, and saved research         |
+| GET                | `/shark-tank/summary`                  | Public startup, deal, season, industry, and idea-tag counts     |
+| GET                | `/shark-tank/startups`                 | Public filtered/paginated startups from the dataset             |
+| GET                | `/shark-tank/startups/:id`             | Public terms/categories; saved research only when signed in     |
 | POST               | `/shark-tank/startups/:id/competitors` | Live 2–3 sourced competitor discovery (cached 7 days)          |
 | GET                | `/shark-tank/competitors/status`       | Total, with-competitors, and pending discovery counts          |
 | POST               | `/shark-tank/competitors/run`          | `{ limit?, force? }`; resumable batch competitor discovery     |
@@ -220,6 +225,11 @@ flowchart LR
 `POST /onboarding/confirm` (`{ runId, websiteUrls }`) to start tracking a selected subset.
 `POST /demo/seed-history` accepts `{}` and preserves existing demo data. `POST /chat` with
 `Accept: text/event-stream` returns validated `reset`, `delta`, `done`, or `error` frames.
+
+All routes except `/health`, `/auth/*`, the signed `/webhooks/context` callback, and the three public
+Shark Tank reads require the session cookie. Guests never receive saved research fields, and paid
+research or batch mutations return `401`. The frontend uses an optimistic route proxy; the API
+remains the authoritative authorization boundary.
 
 Lists accept `limit` (1–100) and `offset`. Competitor creation requires `companyId`, `name`, and
 `websiteUrl`; pages require `competitorId` and `url`, with optional `kind`, `enabled`, and
@@ -377,8 +387,8 @@ Set `CONTEXT_WEBHOOK_URL=https://YOUR_TUNNEL_HOST/webhooks/context` and
 or add a tracked page with `createMonitor: true`. RivalWatch appends the page ID to the callback and
 persists each monitor's signing secret. Changing a tunnel hostname requires recreating existing
 monitors. Cloudflare Quick Tunnels do not support SSE, so keep `/events` on the local API URL.
-These are development tunnel instructions; the API has no user authentication and should remain
-behind an access-controlled gateway for shared deployments.
+These are development tunnel instructions. Protected routes require a RivalWatch session; keep
+admin-only batch scripts and the tunnel behind an access-controlled gateway for shared deployments.
 
 ## Scripts and layout
 

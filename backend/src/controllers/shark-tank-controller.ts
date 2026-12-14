@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import type { Runtime } from '../config/runtime.js';
+import type { AuthRequest } from '../middleware/auth.js';
 import {
   sharkTankCompetitorBatchRequestSchema,
   sharkTankCompetitorRequestSchema,
@@ -9,17 +10,35 @@ import {
   sharkTankIdParamsSchema,
   sharkTankQuerySchema,
   sharkTankScenarioRequestSchema,
+  type SharkTankStartup,
 } from '../shared/index.js';
 import { validatedController } from './validated-controller.js';
+
+/** Guests see the public pitch record only, never paid research results. */
+function forViewer(startup: SharkTankStartup, authenticated: boolean) {
+  if (authenticated) return startup;
+  return {
+    ...startup,
+    discoveredCompetitors: [],
+    competitorsGeneratedAt: null,
+    currentScenario: null,
+    currentScenarioGeneratedAt: null,
+    enrichment: null,
+  };
+}
 
 export function createSharkTankController(runtime: Runtime) {
   const service = runtime.sharkTank;
   return {
     list: validatedController(
       z.object({ query: sharkTankQuerySchema }),
-      async ({ query }, _req, res) => {
+      async ({ query }, req, res) => {
         const { data, total } = await service.list(query);
-        res.json({ data, meta: { total, limit: query.limit, offset: query.offset } });
+        const authenticated = Boolean((req as AuthRequest).auth);
+        res.json({
+          data: data.map((startup) => forViewer(startup, authenticated)),
+          meta: { total, limit: query.limit, offset: query.offset },
+        });
       },
     ),
     summary: validatedController(z.object({}), async (_input, _req, res) => {
@@ -27,8 +46,10 @@ export function createSharkTankController(runtime: Runtime) {
     }),
     get: validatedController(
       z.object({ params: sharkTankIdParamsSchema }),
-      async ({ params }, _req, res) => {
-        res.json({ data: await service.get(params.id) });
+      async ({ params }, req, res) => {
+        const startup = await service.get(params.id);
+        const authenticated = Boolean((req as AuthRequest).auth);
+        res.json({ data: forViewer(startup, authenticated) });
       },
     ),
     discoverCompetitors: validatedController(

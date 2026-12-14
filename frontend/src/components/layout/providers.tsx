@@ -3,6 +3,7 @@ import type { AgentEvent } from '@rivalwatch/shared';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { createContext, type ReactNode, useContext, useEffect, useState } from 'react';
 
+import { AuthProvider } from '@/components/layout/auth-provider';
 import { WorkspaceProvider } from '@/components/layout/workspace-provider';
 import { type EventConnection, useAgentEvents } from '@/hooks/use-agent-events';
 import { dataKey } from '@/hooks/use-intelligence';
@@ -43,9 +44,16 @@ export function Providers({ children }: { children: ReactNode }) {
   );
   return (
     <QueryClientProvider client={client}>
-      <WorkspaceProvider>
-        <TraceProvider>{children}</TraceProvider>
-      </WorkspaceProvider>
+      <AuthProvider>{children}</AuthProvider>
     </QueryClientProvider>
+  );
+}
+
+/** Workspace data and agent events are only available to signed-in users. */
+export function ProtectedProviders({ children }: { children: ReactNode }) {
+  return (
+    <WorkspaceProvider>
+      <TraceProvider>{children}</TraceProvider>
+    </WorkspaceProvider>
   );
 }

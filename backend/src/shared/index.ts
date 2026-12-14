@@ -3,6 +3,7 @@ export * from './agent-run.js';
 export * from './alerts.js';
 export * from './analysis.js';
 export * from './api.js';
+export * from './auth.js';
 export * from './battlecard.js';
 export * from './change.js';
 export * from './common.js';

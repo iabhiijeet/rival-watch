@@ -3,7 +3,7 @@ import './globals.css';
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 
-import { AppShell } from '@/components/layout/app-shell';
+import { AppGate } from '@/components/layout/app-gate';
 import { Providers } from '@/components/layout/providers';
 
 export const metadata: Metadata = {
@@ -16,7 +16,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
     <html lang="en">
       <body>
         <Providers>
-          <AppShell>{children}</AppShell>
+          <AppGate>{children}</AppGate>
         </Providers>
       </body>
     </html>

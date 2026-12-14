@@ -3,6 +3,7 @@ import type { SharkTankEnrichmentRecord, SharkTankStartup } from '@rivalwatch/sh
 import { ArrowLeft, ExternalLink, RefreshCw, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 
+import { useAuth } from '@/components/layout/auth-provider';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/view-state';
@@ -327,6 +328,8 @@ function fundingFields(startup: SharkTankStartup) {
 }
 
 export function SharkTankDetail({ id }: { id: string }) {
+  const { status } = useAuth();
+  const canResearch = status === 'authenticated';
   const detail = useSharkTankStartup(id);
   const discover = useDiscoverSharkTankCompetitors();
   const scenario = useResearchSharkTankScenario();
@@ -382,102 +385,116 @@ export function SharkTankDetail({ id }: { id: string }) {
                 )}
               </div>
 
-              <EnrichmentPanel
-                enrichment={detail.data.enrichment}
-                isResearching={enrich.isPending}
-                researchError={enrich.isError ? errorMessage(enrich.error) : null}
-                onResearch={() =>
-                  enrich.mutate({
-                    id,
-                    force: Boolean(detail.data?.enrichment),
-                  })
-                }
-              />
-
-              <div className="mt-6 rounded-lg border bg-muted/20 p-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h3 className="text-sm font-semibold">Current scenario</h3>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      Sourced from live web research and cached for seven days. Missing valuation
-                      means none was publicly reported.
-                    </p>
-                  </div>
-                  <Button
-                    size="sm"
-                    disabled={scenario.isPending}
-                    onClick={() =>
-                      scenario.mutate({
-                        id,
-                        force: Boolean(detail.data?.currentScenario),
-                      })
-                    }
-                  >
-                    <RefreshCw
-                      aria-hidden="true"
-                      className={scenario.isPending ? 'animate-spin' : ''}
-                    />
-                    {scenario.isPending
-                      ? 'Researching…'
-                      : detail.data.currentScenario
-                        ? 'Refresh research'
-                        : 'Research current status'}
+              {canResearch ? (
+                <EnrichmentPanel
+                  enrichment={detail.data.enrichment}
+                  isResearching={enrich.isPending}
+                  researchError={enrich.isError ? errorMessage(enrich.error) : null}
+                  onResearch={() =>
+                    enrich.mutate({
+                      id,
+                      force: Boolean(detail.data?.enrichment),
+                    })
+                  }
+                />
+              ) : (
+                <Card className="mt-6 border-primary/20 bg-primary/5 p-4">
+                  <p className="text-sm font-medium">Sign in to see the sourced company profile</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Founders, later funding, investors, and current scale need an account.
+                  </p>
+                  <Button size="sm" className="mt-3" asChild>
+                    <Link href="/login">Sign in</Link>
                   </Button>
-                </div>
-                {scenario.isError && (
-                  <ErrorState
-                    message={errorMessage(scenario.error)}
-                    retry={() =>
-                      scenario.mutate({
-                        id,
-                        force: Boolean(detail.data?.currentScenario),
-                      })
-                    }
-                  />
-                )}
-                {detail.data.currentScenario ? (
-                  <>
-                    <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                      <Fact
-                        label="Operating status"
-                        value={detail.data.currentScenario.operatingStatus}
+                </Card>
+              )}
+
+              {canResearch && (
+                <div className="mt-6 rounded-lg border bg-muted/20 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h3 className="text-sm font-semibold">Current scenario</h3>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Sourced from live web research and cached for seven days. Missing valuation
+                        means none was publicly reported.
+                      </p>
+                    </div>
+                    <Button
+                      size="sm"
+                      disabled={scenario.isPending}
+                      onClick={() =>
+                        scenario.mutate({
+                          id,
+                          force: Boolean(detail.data?.currentScenario),
+                        })
+                      }
+                    >
+                      <RefreshCw
+                        aria-hidden="true"
+                        className={scenario.isPending ? 'animate-spin' : ''}
                       />
-                      <Fact
-                        label="Reported valuation"
-                        value={detail.data.currentScenario.currentValuation}
-                      />
-                      <Fact
-                        label="Valuation as of"
-                        value={detail.data.currentScenario.valuationAsOf}
-                      />
-                      <Fact
-                        label="Latest funding"
-                        value={detail.data.currentScenario.latestFunding}
-                      />
-                      <Fact
-                        label="Revenue / scale"
-                        value={detail.data.currentScenario.revenueOrScale}
+                      {scenario.isPending
+                        ? 'Researching…'
+                        : detail.data.currentScenario
+                          ? 'Refresh research'
+                          : 'Research current status'}
+                    </Button>
+                  </div>
+                  {scenario.isError && (
+                    <ErrorState
+                      message={errorMessage(scenario.error)}
+                      retry={() =>
+                        scenario.mutate({
+                          id,
+                          force: Boolean(detail.data?.currentScenario),
+                        })
+                      }
+                    />
+                  )}
+                  {detail.data.currentScenario ? (
+                    <>
+                      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                        <Fact
+                          label="Operating status"
+                          value={detail.data.currentScenario.operatingStatus}
+                        />
+                        <Fact
+                          label="Reported valuation"
+                          value={detail.data.currentScenario.currentValuation}
+                        />
+                        <Fact
+                          label="Valuation as of"
+                          value={detail.data.currentScenario.valuationAsOf}
+                        />
+                        <Fact
+                          label="Latest funding"
+                          value={detail.data.currentScenario.latestFunding}
+                        />
+                        <Fact
+                          label="Revenue / scale"
+                          value={detail.data.currentScenario.revenueOrScale}
+                        />
+                      </div>
+                      <p className="mt-4 text-sm text-muted-foreground">
+                        {detail.data.currentScenario.summary}
+                      </p>
+                      <SourceLinks sources={detail.data.currentScenario.sources} />
+                    </>
+                  ) : (
+                    <div className="mt-4">
+                      <EmptyState
+                        title="No current research yet"
+                        detail="Run live research to get a sourced status, reported valuation, and evidence links."
                       />
                     </div>
-                    <p className="mt-4 text-sm text-muted-foreground">
-                      {detail.data.currentScenario.summary}
+                  )}
+                  {detail.data.currentScenarioGeneratedAt && (
+                    <p className="mt-3 text-xs text-muted-foreground">
+                      Researched {formatTime(detail.data.currentScenarioGeneratedAt)}
                     </p>
-                    <SourceLinks sources={detail.data.currentScenario.sources} />
-                  </>
-                ) : (
-                  <div className="mt-4">
-                    <EmptyState
-                      title="No current research yet"
-                      detail="Run live research to get a sourced status, reported valuation, and evidence links."
-                    />
-                  </div>
-                )}
-                {detail.data.currentScenarioGeneratedAt && (
-                  <p className="mt-3 text-xs text-muted-foreground">
-                    Researched {formatTime(detail.data.currentScenarioGeneratedAt)}
-                  </p>
-                )}
-              </div>
+                  )}
+                </div>
+              )}
 
               <h3 className="mt-6 text-sm font-semibold">On-show funding terms</h3>
               <div className="mt-3 grid gap-3 sm:grid-cols-3 lg:grid-cols-4">
@@ -509,95 +526,97 @@ export function SharkTankDetail({ id }: { id: string }) {
                 </div>
               )}
 
-              <div className="mt-8 border-t pt-5">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h3 className="text-sm font-semibold">
-                      Competitors
-                      {detail.data.discoveredCompetitors.length > 0 && (
-                        <span className="ml-2 text-xs font-normal text-muted-foreground">
-                          {detail.data.discoveredCompetitors.length} sourced
-                        </span>
-                      )}
-                    </h3>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      Two to three sourced alternatives. Results are cached for seven days.
-                    </p>
+              {canResearch && (
+                <div className="mt-8 border-t pt-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h3 className="text-sm font-semibold">
+                        Competitors
+                        {detail.data.discoveredCompetitors.length > 0 && (
+                          <span className="ml-2 text-xs font-normal text-muted-foreground">
+                            {detail.data.discoveredCompetitors.length} sourced
+                          </span>
+                        )}
+                      </h3>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Two to three sourced alternatives. Results are cached for seven days.
+                      </p>
+                    </div>
+                    <Button
+                      size="sm"
+                      disabled={discover.isPending}
+                      onClick={() =>
+                        discover.mutate({
+                          id,
+                          force: detail.data.discoveredCompetitors.length > 0,
+                        })
+                      }
+                    >
+                      <Sparkles
+                        aria-hidden="true"
+                        className={discover.isPending ? 'animate-spin' : ''}
+                      />
+                      {discover.isPending ? 'Researching…' : 'Find competitors'}
+                    </Button>
                   </div>
-                  <Button
-                    size="sm"
-                    disabled={discover.isPending}
-                    onClick={() =>
-                      discover.mutate({
-                        id,
-                        force: detail.data.discoveredCompetitors.length > 0,
-                      })
-                    }
-                  >
-                    <Sparkles
-                      aria-hidden="true"
-                      className={discover.isPending ? 'animate-spin' : ''}
+                  {discover.isError && (
+                    <ErrorState
+                      message={errorMessage(discover.error)}
+                      retry={() =>
+                        discover.mutate({
+                          id,
+                          force: detail.data.discoveredCompetitors.length > 0,
+                        })
+                      }
                     />
-                    {discover.isPending ? 'Researching…' : 'Find competitors'}
-                  </Button>
-                </div>
-                {discover.isError && (
-                  <ErrorState
-                    message={errorMessage(discover.error)}
-                    retry={() =>
-                      discover.mutate({
-                        id,
-                        force: detail.data.discoveredCompetitors.length > 0,
-                      })
-                    }
-                  />
-                )}
-                {detail.data.discoveredCompetitors.length === 0 ? (
-                  <div className="mt-4">
-                    <EmptyState
-                      title="No competitors researched yet"
-                      detail="Run live discovery to find two to three sourced alternatives."
-                    />
-                  </div>
-                ) : (
-                  <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                    {detail.data.discoveredCompetitors.map((competitor) => (
-                      <li key={competitor.websiteUrl} className="rounded-lg border p-4">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <a
-                            href={competitor.websiteUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-2 font-medium text-primary hover:underline"
-                          >
-                            {competitor.name}
-                            <ExternalLink aria-hidden="true" className="size-3" />
-                          </a>
-                          {competitor.sourceUrl && (
+                  )}
+                  {detail.data.discoveredCompetitors.length === 0 ? (
+                    <div className="mt-4">
+                      <EmptyState
+                        title="No competitors researched yet"
+                        detail="Run live discovery to find two to three sourced alternatives."
+                      />
+                    </div>
+                  ) : (
+                    <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                      {detail.data.discoveredCompetitors.map((competitor) => (
+                        <li key={competitor.websiteUrl} className="rounded-lg border p-4">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
                             <a
-                              href={competitor.sourceUrl}
+                              href={competitor.websiteUrl}
                               target="_blank"
                               rel="noreferrer"
-                              className="text-xs text-muted-foreground underline"
+                              className="inline-flex items-center gap-2 font-medium text-primary hover:underline"
                             >
-                              Evidence
+                              {competitor.name}
+                              <ExternalLink aria-hidden="true" className="size-3" />
                             </a>
-                          )}
-                        </div>
-                        <p className="mt-1 text-sm text-muted-foreground">
-                          {competitor.description}
-                        </p>
-                        <p className="mt-2 text-xs">{competitor.reason}</p>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {detail.data.competitorsGeneratedAt && (
-                  <p className="mt-3 text-xs text-muted-foreground">
-                    Generated {formatTime(detail.data.competitorsGeneratedAt)}
-                  </p>
-                )}
-              </div>
+                            {competitor.sourceUrl && (
+                              <a
+                                href={competitor.sourceUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="text-xs text-muted-foreground underline"
+                              >
+                                Evidence
+                              </a>
+                            )}
+                          </div>
+                          <p className="mt-1 text-sm text-muted-foreground">
+                            {competitor.description}
+                          </p>
+                          <p className="mt-2 text-xs">{competitor.reason}</p>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {detail.data.competitorsGeneratedAt && (
+                    <p className="mt-3 text-xs text-muted-foreground">
+                      Generated {formatTime(detail.data.competitorsGeneratedAt)}
+                    </p>
+                  )}
+                </div>
+              )}
             </>
           ) : null}
         </CardContent>
