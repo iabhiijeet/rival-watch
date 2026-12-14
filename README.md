@@ -263,12 +263,13 @@ taxonomy existed, and startup also backfills untagged rows.
 
 `/shark-tank/startups` accepts `season`, `industry`, `ideaCategory`, `fundedOnly`, `search`, `limit`
 (1–100), and `offset`. Competitor discovery returns two to three distinct competitors, stores at most
-three, and only accepts official brand website origins backed by a live ZenRows-sourced URL;
-forums, listicles, and review or aggregator pages are excluded. It never invents a competitor or
-fact. It calls the configured LLM with live ZenRows search evidence. If both LLM
-providers are unavailable, competitor discovery fails closed rather than storing unranked candidates;
-current-scenario research and profiles still fall back to a conservative summary built from live
-search evidence. It records operating status, reported valuation, valuation date, latest funding,
+three, and only accepts official brand website origins backed by a live source URL from the
+configured research gateway; forums, listicles, and review or aggregator pages are excluded. It
+never invents a competitor or fact. It calls the configured LLM with live search evidence. If both
+LLM providers are unavailable, competitor discovery uses Context.dev research answers when
+available and otherwise fails closed rather than storing unranked candidates; current-scenario
+research and profiles still fall back to a conservative summary built from live search evidence.
+It records operating status, reported valuation, valuation date, latest funding,
 scale, and source links. No valuation is estimated: a missing public figure stays
 `null` and renders as "Not publicly reported". Both research results are persisted for seven days;
 `{ "force": true }` refreshes a cached scenario or competitor list, and both batch endpoints accept
@@ -277,8 +278,11 @@ than seven days
 sequentially with a short delay, record per-startup failures, and are resumable with
 `npm --prefix backend run db:discover-shark-tank-competitors 10` (append `--force` to refresh every
 row). Agent web research prefers ZenRows and falls back to Context.dev when no ZenRows key is
-configured; research consumes paid provider credits and may consume LLM tokens, so it runs on demand
-or in bounded batches rather than for all 702 startups at once.
+configured. Context.dev can also synthesize competitor answers when the LLM providers are
+unavailable; research consumes paid provider credits and may consume LLM tokens, so it runs on
+demand or in bounded batches rather than for all 702 startups at once. Rows that exhaust their five
+attempts are recorded as failed and skipped; to retry them, clear
+`competitorAttempts`/`competitorLastError` for those rows and run the batch again.
 
 Full company profiles are stored in the `SharkTankEnrichment` table and returned on the startup
 detail response. Each profile captures founders and roles, founding year, headquarters, company and
@@ -290,9 +294,9 @@ finally stores a conservative profile built only from search evidence. It never 
 fields stay `null`. Profiles are cached for seven days;
 `{ "force": true }` refreshes one or a batch of profiles. Batch runs process pending rows first,
 stop after five failed attempts per startup, and are resumable with
-`npm --prefix backend run db:enrich-shark-tank 10` (append `--force` to refresh). A 10-startup pilot
-has been stored; the remaining rows stay pending until a batch is explicitly run. Enrichment uses
-paid credits and should be run in bounded batches.
+`npm --prefix backend run db:enrich-shark-tank 10` (append `--force` to refresh). Profiles that
+exhaust their attempts stay failed until `enrichmentAttempts`/`enrichmentLastError` are cleared.
+Enrichment uses paid credits and should be run in bounded batches.
 
 ## Configuration
 
@@ -308,7 +312,7 @@ screenshots, logs, and dependency stores are ignored by Git.
 | `LLM_MAX_ATTEMPTS`, `LLM_RETRY_BASE_MS`     | 3 attempts per provider; 250 ms exponential base                |
 | `LLM_TIMEOUT_MS`                            | 30,000 ms per model invocation                                  |
 | `NVIDIA_BASE_URL`                           | `https://integrate.api.nvidia.com/v1`                           |
-| `CONTEXT_DEV_API_KEY`                       | Optional SDK key for monitor lifecycle only                      |
+| `CONTEXT_DEV_API_KEY`                       | Research fallback and monitor lifecycle SDK key                  |
 | `ZENROWS_PROFILE_API_KEY`                   | Company profile page fetches; falls back to `ZENROWS_API_KEY`    |
 | `ZENROWS_COMPETITOR_API_KEY`                | Competitor page verification; falls back to `ZENROWS_API_KEY`    |
 | `ZENROWS_API_KEY`                           | Agent search/fetch key; legacy `Zenrow_api` is accepted          |
@@ -326,11 +330,12 @@ screenshots, logs, and dependency stores are ignored by Git.
 For live operation, set `NODE_ENV=production` (which forces all three flags to `false` and rejects
 explicit mock/demo overrides), then configure credentials. In development set `DEMO_MODE=false` and
 disable the relevant mocks.
-Keep `MOCK_LLM=true` if only ZenRows credentials are available: web data is live, while
+Keep `MOCK_LLM=true` if only web research credentials are available: web data is live, while
 classification and strategy remain deterministic demo reasoning. With `MOCK_LLM=false`, both
 Mistral and NVIDIA keys are required for provider failover; provider HTTP failures are retried and
-the alternate provider is attempted. Shark Tank competitor discovery needs a working LLM provider
-because it fails closed when ranking is unavailable. Set `DATABASE_URL` to a separate PostgreSQL
+the alternate provider is attempted. If both LLM providers are unavailable, profiles still use
+sourced fallback data and competitor discovery uses Context.dev answers when configured; without
+either source of ranking it fails closed. Set `DATABASE_URL` to a separate PostgreSQL
 database to keep real observations apart from fixture history, then run
 `npm --prefix backend run db:migrate` and restart.
 Live monitors are created during onboarding only when a callback URL is configured, or explicitly
